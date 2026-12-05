@@ -1,7 +1,8 @@
 // Wires the event stream to the world model and draws the building: one floor per session.
 import { createWorld, apply, tick } from "./world.js";
 import { lookFor } from "./look.js";
-import { use, makeSprite, moveSprite, drawBot, drawBotTop, drawParts, drawScene, drawSceneTop, drawDesk, drawDeskTop, drawLink, drawBubble, drawLabel, burst, studio, STATION } from "./bot.js";
+import { use, makeSprite, moveSprite, drawBot, drawParts, drawScene, drawDesk, drawLink, drawBubble, drawLabel, burst, studio, STATION } from "./bot.js";
+import { drawOffice } from "./office.js";
 import { demoEvents, DEMO_MS } from "./demo.js";
 
 const RATIO = 0.23; // floor height / width
@@ -16,12 +17,13 @@ const pose = ["coffee", "snack", "couch", "tv", "plant", "desk"].find(s => s ===
 const CLIMB = 60; // units a bot climbs to be off the floor
 let frame = 0;
 
-// side view shows what everyone is doing best, so it is the default; the choice is remembered
-const VIEWS = ["side", "top"];
-const saved = { get: () => { try { return localStorage.getItem("agentarium.view"); } catch { return null; } }, set: v => { try { localStorage.setItem("agentarium.view", v); } catch {} } };
-let view = VIEWS.find(v => v === params.get("view")) ?? VIEWS.find(v => v === saved.get()) ?? "side";
+// the office is the default; "classic" is the earlier robot side view. the choice is remembered
+const VIEWS = ["office", "classic"];
+const saved = { get: () => { try { return localStorage.getItem("agentarium.view2"); } catch { return null; } }, set: v => { try { localStorage.setItem("agentarium.view2", v); } catch {} } };
+let view = VIEWS.find(v => v === params.get("view")) ?? VIEWS.find(v => v === saved.get()) ?? "office";
 $("view").value = view;
-$("view").onchange = e => { view = e.target.value; saved.set(view); };
+document.body.dataset.view = view;
+$("view").onchange = e => { view = e.target.value; document.body.dataset.view = view; saved.set(view); };
 
 function viewFor(tank) {
   let v = views.get(tank.session);
@@ -41,7 +43,7 @@ function climb(sp, on, dir) {
 }
 
 function drawTank(tank, floor, floors, now, wall) {
-  const v = viewFor(tank), bots = [...tank.bots.values()], n = bots.length, top = view === "top";
+  const v = viewFor(tank), bots = [...tank.bots.values()], n = bots.length;
   // draw at the canvas's real size on screen so text stays sharp
   const dpr = window.devicePixelRatio || 1, CW = Math.max(300, Math.round(v.canvas.clientWidth * dpr)), CH = Math.round(CW * RATIO);
   if (v.canvas.width !== CW || v.canvas.height !== CH) { v.canvas.width = CW; v.canvas.height = CH; }
@@ -53,21 +55,16 @@ function drawTank(tank, floor, floors, now, wall) {
   v.canvas.setAttribute("aria-label", `floor ${floor + 1}, ${tank.project}: ` + bots.map(b => `${b.name} ${b.state}`).join(", "));
   use(v.ctx, U, dpr);
   const S = studio(W), spread = Math.max(STATION, (S.counter - 4 - S.desks) / n);
-  const LANE = { high: 9, mid: H / 2 - 5, low: H - 21 }; // top view: at the desks and counter, the walkway, the couch
   const busy = bots.some(b => b.action === "rack"), tvOn = wall - (v.tvAt ?? 0) < 500, liftOpen = wall - (v.liftAt ?? 0) < 700;
-  if (top) drawSceneTop(W, H, now, busy, !!tank.endedAt, tvOn, liftOpen); else drawScene(W, H, FLOOR, now, busy, !!tank.endedAt, tvOn, liftOpen);
+  drawScene(W, H, FLOOR, now, busy, !!tank.endedAt, tvOn, liftOpen);
   const looks = bots.map(bot => lookFor(bot.role, bot.key, bot.main)), homes = bots.map((_, i) => S.desks + i * spread);
   bots.forEach((bot, i) => {
     const on = bot.state === "working" || bot.state === "stuck";
-    if (top) drawDeskTop(homes[i], looks[i].tool, on, now); else drawDesk(homes[i] + 12 * looks[i].size + 1, FLOOR, looks[i].tool, on, now);
+    drawDesk(homes[i] + 12 * looks[i].size + 1, FLOOR, looks[i].tool, on, now);
   });
   const floorOf = session => floors.indexOf(session);
   // draws one bot in the current view and returns where its bubble hangs
-  const paint = (sp, look, o, lane) => {
-    if (!top) return drawBot(sp, look, now, { ...o, floor: FLOOR });
-    sp.y = (sp.y ?? LANE.high) + (LANE[lane] - (sp.y ?? LANE.high)) * 0.12;
-    return drawBotTop(sp, look, now, { ...o, alpha: o.alpha * (1 - Math.min(1, Math.abs(o.raise ?? 0) / 25)) });
-  };
+  const paint = (sp, look, o) => drawBot(sp, look, now, { ...o, floor: FLOOR });
 
   const drawn = [];
   bots.forEach((bot, i) => {
@@ -78,7 +75,7 @@ function drawTank(tank, floor, floors, now, wall) {
       const from = v.sprites.get(`${tank.session}:main`);
       const fresh = from && wall - bot.born < 3000; // older bots (replay, reload) just stand where they belong
       v.sprites.set(bot.key, sp = makeSprite(fresh ? from.x + 8 : home, look.color));
-      if (fresh) burst(v.parts, sp.x, top ? LANE.high + 10 : FLOOR);
+      if (fresh) burst(v.parts, sp.x, FLOOR);
     }
     let action = bot.action, line = "", prop = null, raise = 0, goto, lane = "high", hidden = false;
     if (bot.state === "idle") {
@@ -159,8 +156,8 @@ function drawTank(tank, floor, floors, now, wall) {
   for (const d of drawn) {
     const { bot, sp } = d;
     if (d.away) continue;
-    drawLabel(bot.name, sp.x, top ? sp.y + 10 * d.look.size : FLOOR, bot.state === "waiting" ? "#ffd166" : bot.state === "stuck" ? "#ff7b72" : "#8b949e", spread - 1);
-    if (d.dest && wall - bot.sayAt < 4000) drawLink(sp.x + 6, d.by + 2, d.dest.x + 6, top ? d.dest.y + 4 : FLOOR - 10, now);
+    drawLabel(bot.name, sp.x, FLOOR, bot.state === "waiting" ? "#ffd166" : bot.state === "stuck" ? "#ff7b72" : "#8b949e", spread - 1);
+    if (d.dest && wall - bot.sayAt < 4000) drawLink(sp.x + 6, d.by + 2, d.dest.x + 6, FLOOR - 10, now);
   }
   // bubbles last so they sit on top; the newest one on top of all
   drawn.sort((a, b) => a.bot.sayAt - b.bot.sayAt);
@@ -192,7 +189,14 @@ function drawMessages() {
 function render(now) {
   frame++;
   const wall = Date.now(), floors = [...world.tanks.keys()];
-  floors.forEach((session, i) => drawTank(world.tanks.get(session), i, floors, now, wall));
+  floors.forEach((session, i) => {
+    const tank = world.tanks.get(session);
+    if (view === "classic") return drawTank(tank, i, floors, now, wall);
+    const v = viewFor(tank);
+    v.el.classList.toggle("ended", !!tank.endedAt);
+    v.canvas.setAttribute("aria-label", `floor ${i + 1}, ${tank.project}: ` + [...tank.bots.values()].map(b => `${b.name} ${b.state}`).join(", "));
+    drawOffice(v, tank, i, floors, world, now, wall);
+  });
   for (const [session, v] of views) if (!world.tanks.has(session)) { v.el.remove(); views.delete(session); }
   const agents = [...world.tanks.values()].reduce((n, t) => n + t.bots.size, 0);
   $("count").textContent = `${floors.length} floor${floors.length === 1 ? "" : "s"} · ${agents} agent${agents === 1 ? "" : "s"}`;

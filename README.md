@@ -2,12 +2,13 @@
 
 A terrarium for your Claude Code agents.
 
-agentarium is a Claude Code plugin. It opens a page on your own machine where
-every agent is a small pixel bot: your main sessions, their subagents, and
-agent-team teammates. The bots act out what the agents are really doing, and
-the messages agents send each other show up as speech bubbles.
+agentarium is a Claude Code plugin. It opens a page on your own machine that
+shows a small startup office: every agent is a pixel person at a desk (your
+main sessions, their subagents, and agent-team teammates), every session is a
+floor of the building. The people act out what the agents are really doing,
+and the messages agents send each other show up as speech bubbles.
 
-![A three-floor building, one session per floor: bots at their desks, a visitor from another floor, two on the phone](docs/screenshot.png)
+![An office floor per session: people typing at their desks, a visitor from another floor talking to a colleague, an office cat](docs/screenshot.png)
 
 **[See the live demo](https://aice09.github.io/agentarium/)** (made-up agents, same page).
 
@@ -34,28 +35,29 @@ You can also start the viewer yourself from a clone with `node bin/agentarium`.
 Needs Node 18 or newer. Works on Linux, WSL2 and macOS. Native Windows is not
 supported yet.
 
-## What the bots are doing
+## What everyone is doing
 
-| The agent... | The bot... |
+| The agent... | Its person... |
 |---|---|
-| gets a new prompt | perks up with an exclamation mark |
-| reads or searches files | works at its desk, screen lit |
-| edits or writes a file | bounces at its desk with sparks |
-| runs a command | runs to the server rack, steam rising |
-| searches or fetches the web | floats around |
-| spawns a subagent | a new bot pops in next to it, the brief in a bubble |
-| messages another agent | walks over to it, the message in a bubble |
-| hits a failing tool | shakes and sweats |
-| needs your permission or attention | stops, waves, shows a question mark and "needs you" |
-| has been on one tool for 5 minutes, or failed 3 times in a row | sweats with a "stuck?" bubble |
+| gets a new prompt | gets an exclamation mark over the head |
+| reads, searches, edits or writes files | types at the desk, back to you, screen lit |
+| runs a command that takes more than a moment | walks to the server closet |
+| spawns a subagent | a new colleague walks in from the elevator and takes a desk |
+| messages another agent | walks over to that desk, the message in a bubble |
+| hits a failing tool | gets a red cross over the head |
+| needs your permission or attention | turns around, waves, shows a question mark and "needs you" |
+| has been on one tool for 5 minutes, or failed 3 times in a row | turns around with a red "!" and a "stuck?" bubble |
 | messages another session | takes the elevator or the ladder to that floor, sends the mailman, or phones (see below) |
 | finishes its turn | takes a break in the studio; naps on the couch after two minutes |
-| (subagent) finishes | throws confetti, reports back, fades out |
+| (subagent) finishes | reports back, then leaves by the elevator |
 
-### The studio
+### The office
 
-Every session is a small studio. Each bot has a desk, and what is on the desk
-depends on its role:
+Every session is one floor: a desk grid, a lounge with a couch and TV, a
+kitchen with a fridge, coffee machine, snacks and a water cooler, a server
+closet, plants, and an office cat or dog that wanders around and naps (it is
+only there for company). People walk along the aisles at a steady pace.
+What is on a desk depends on the role:
 
 | Temperament (from the role name) | On the desk | Favourite break |
 |---|---|---|
@@ -87,11 +89,11 @@ This relies on Claude Code reporting the message when it is sent, and on the
 receiver's name matching another session's project folder or id. If the
 receiver cannot be found, the mailman still collects the letter.
 
-A bot's colour, face and manner come from its role name, so `rust-engineer`
-always looks like `rust-engineer`, and two of them are siblings rather than
-clones. Roles map to eight temperaments (guard, tester, operator, explorer,
+A person's shirt colour, desk and manner come from the role name, so every
+`rust-engineer` wears the same colour; skin tone, hair and glasses differ per
+agent, so two of them are colleagues rather than clones. Roles map to eight temperaments (guard, tester, operator, explorer,
 builder, thinker, scribe, wildcard) that set how a bot moves and what it
-mutters when idle. The main agent of a session is the bigger teal bot.
+mutters when idle. The main agent of a session wears teal with a yellow lanyard.
 
 Bright bubbles are real: actual messages and states. Dim bubbles are idle
 chatter the bot made up.
@@ -133,9 +135,9 @@ To wipe it: `rm -r ~/.claude/agentarium`.
 
 ## Details
 
-- Views: the `view` menu at the top switches between **side** (the default:
-  it shows what everyone is doing best) and **top** (a floor plan from
-  above). The choice is remembered; `?view=top` sets it from the address.
+- Views: the `view` menu at the top switches between **office** (the
+  default) and **classic** (the earlier side view with robots). The choice
+  is remembered; `?view=classic` sets it from the address.
 - `AGENTARIUM_PORT` changes the port (default 4747).
 - Add `?demo` to the address for made-up agents, and `?demo&spot=couch`
   (or `coffee`, `snack`, `plant`, `tv`) to see idle bots at one spot.
