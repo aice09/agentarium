@@ -66,6 +66,8 @@ them, and who said what to whom. And it is fun to look at.
 - The owner's machine is WSL2 with little RAM and disk: the log is capped, the
   server exits when nobody is watching, and nothing is written under /tmp.
 - Claude Code 2.1.323 is the version it was designed against.
+- Platforms: Linux, WSL2 and macOS. Native Windows is not supported in this
+  version (no `.cmd` shim, file modes differ); the README says so.
 
 ## Approaches
 
@@ -116,9 +118,10 @@ One JSON object per line:
 - `agent` (agent_id), `role` (agent_type), `teammate` (teammate_name), when
   the hook input has them
 - `tool` (tool_name) and `text`: a summary of at most 160 characters:
-  - Bash: its `description`, else the first 80 characters of the command
+  - Bash: its `description` only. Command text is never recorded; with no
+    description the text is just "running a command"
   - Read, Edit, Write, NotebookEdit: the file's base name only
-  - Grep, Glob: the pattern
+  - Grep, Glob: the first 60 characters of the pattern
   - WebFetch, WebSearch: the host or the query
   - Agent: `description`, plus `subagent_type` and `name` as `role` / `to`
   - SendMessage: `to`, and the first 300 characters of the message
@@ -191,9 +194,22 @@ window. Each bot has its role (or teammate name) under it.
 | SubagentStop | confetti, report in a bubble, then walks off and fades after 20 s |
 | SessionEnd | tank dims and is removed after 60 s |
 
-Between events a working bot keeps its last action; an idle one does
-personality behaviour (below). A tank with no events for 15 minutes is
-treated as ended.
+Bot states, as the reducer defines them:
+
+- **working**: a PreToolUse with no matching PostToolUse / PostToolUseFailure
+  yet (matched by `tool_use_id`), or any event from the bot in the last 10
+  seconds. The bot keeps its current action.
+- **waiting for you**: from PermissionRequest or Notification until the bot's
+  next event.
+- **stuck**: a tool has been open for more than 5 minutes, or the bot's last
+  three tool results were failures. Shown with sweat and a "stuck?" bubble.
+  An open tool older than 15 minutes is dropped (interrupted or crashed) and
+  the bot goes idle.
+- **idle**: after Stop / TeammateIdle, or nothing for 60 seconds while not
+  working. Does personality behaviour (below).
+- **done**: SubagentStop or SessionEnd.
+
+A tank with no events for 15 minutes is treated as ended.
 
 ### Look and personality
 
@@ -232,8 +248,10 @@ following, chat, GitHub polling and Gemini are not carried over.
 
 ### Install
 
-`/plugin install agentarium --marketplace aice09/agentarium`, or
-`claude --plugin-dir ~/agentarium` while developing.
+While the repo is private: clone it and run `claude --plugin-dir ~/agentarium`,
+or add the local clone as a marketplace (`/plugin marketplace add ~/agentarium`).
+Once public: `/plugin install agentarium --marketplace aice09/agentarium`.
+The README documents the form that matches the repo's visibility.
 
 ## Testing
 
@@ -268,6 +286,10 @@ ends up in fixtures. MIT licence, README with a screenshot.
   300 characters and masked.
 - Fixed port 4747, 5 MB log cap, 15-minute replay, 30-minute idle exit.
 - Eight temperaments and the keyword lists above.
+- The state rules and their timings (10 s, 60 s, 5 min, 15 min, three
+  failures).
+- Bash command text is never recorded, only its description.
+- Linux, WSL2 and macOS only.
 
 ## Left to the builder
 
