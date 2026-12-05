@@ -331,3 +331,9 @@ following, chat, GitHub polling and Gemini are not carried over.
   or ladder (right wall), besides the mailman and the phone. A `view` menu
   switches between the side view (default) and a top-down floor plan; the
   choice is kept in the browser.
+- **Office view (0.4.0).** The default view is a startup office seen from
+  above at an angle: people instead of robots, a desk grid, lounge, kitchen,
+  server closet, plants and a wandering pet. Movement follows the aisles at
+  constant speed and a change of destination must hold for 0.7 s before
+  anyone gets up. The robot side view remains as "classic"; the flat top
+  view is gone.

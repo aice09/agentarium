@@ -45,12 +45,16 @@ export function temperamentFor(role) {
   return hit ? hit[0] : TEMPERAMENTS[hash(r) % TEMPERAMENTS.length][0];
 }
 
+// how the agent looks as a person in the office view: every instance is its own person, the shirt carries the role colour
+const SKIN = ["#f6d3b3", "#e8b48a", "#c98d62", "#9a643f", "#6f4628"], HAIR = ["#2a2320", "#5a3a22", "#8b5a2b", "#d9a441", "#b8442f", "#9aa5b1", "#e8eef5"];
+const person = n => ({ skin: SKIN[n % SKIN.length], hair: HAIR[(n >>> 4) % HAIR.length], style: (n >>> 8) % 5, glasses: (n >>> 12) % 4 === 0 });
+
 export function lookFor(role, instance, main) {
   role = String(role ?? ""); instance = String(instance ?? "");
   const temperament = main ? "builder" : temperamentFor(role);
   const t = TEMPERAMENTS.find(([n]) => n === temperament)[2];
   const base = { temperament, speed: t.speed, tool: t.tool, idle: t.idle, lines: t.lines };
-  if (main) return { ...base, tool: "bigscreen", color: "#5ec8c0", eyes: "pupil", mouth: MOUTHS.smile, size: 1.3 };
+  if (main) return { ...base, tool: "bigscreen", color: "#5ec8c0", eyes: "pupil", mouth: MOUTHS.smile, size: 1.3, ...person(hash("lead/" + instance)) };
   const h = hash(role), i = hash(role + "/" + instance), mouths = Object.values(MOUTHS);
   return {
     ...base,
@@ -58,5 +62,6 @@ export function lookFor(role, instance, main) {
     eyes: EYES[t.eyes[(h >>> 9) % t.eyes.length]],
     mouth: mouths[(h >>> 13) % mouths.length],
     size: 0.85 + (i % 31) / 100,
+    ...person(i),
   };
 }

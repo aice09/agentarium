@@ -46,3 +46,11 @@ test("every role has a desk tool and break spots the studio knows", () => {
   assert.equal(lookFor("main", "x", true).tool, "bigscreen");
   assert.notEqual(lookFor("rust-engineer", "x", false).tool, lookFor("system-architect", "x", false).tool);
 });
+
+test("every agent is also a person: stable, and not all the same", () => {
+  const a = lookFor("rust-engineer", "a1", false);
+  assert.deepEqual(a, lookFor("rust-engineer", "a1", false));
+  for (const l of [a, lookFor("main", "s:main", true)]) { assert.match(l.skin, /^#[0-9a-f]{6}$/); assert.match(l.hair, /^#[0-9a-f]{6}$/); assert.ok(l.style >= 0 && l.style <= 4); }
+  const faces = new Set(Array.from({ length: 40 }, (_, i) => { const l = lookFor("qa-engineer", "i" + i, false); return l.skin + l.hair + l.style; }));
+  assert.ok(faces.size > 8, `${faces.size} different people`);
+});
