@@ -38,7 +38,7 @@ export function summarize(d) {
   if (d.tool_name) r.tool = clip(d.tool_name, 80);
   if (d.tool_use_id) r.id = String(d.tool_use_id);
   if (d.tool_name === "Agent") r.to = clip(i.name || i.subagent_type || "agent", 60);
-  if (d.tool_name === "SendMessage") r.to = clip(i.to ?? i.recipient, 60);
+  if (d.tool_name === "SendMessage") { r.to = clip(i.to ?? i.recipient, 60); if (i.recipient_kind) r.kind = clip(i.recipient_kind, 20); }
   let text = "";
   if (d.tool_name) text = Object.hasOwn(TEXT, d.tool_name) ? TEXT[d.tool_name](i) : "";
   else if (r.event === "SubagentStop") text = clip(d.last_assistant_message, 300);

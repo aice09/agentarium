@@ -7,7 +7,7 @@ every agent is a small pixel bot: your main sessions, their subagents, and
 agent-team teammates. The bots act out what the agents are really doing, and
 the messages agents send each other show up as speech bubbles.
 
-![Three sessions with their agents shown as pixel bots, speech bubbles and a message log](docs/screenshot.png)
+![Three sessions shown as small studios: bots at their desks, one visiting another session, one on the phone](docs/screenshot.png)
 
 **[See the live demo](https://aice09.github.io/agentarium/)** (made-up agents, same page).
 
@@ -39,8 +39,8 @@ supported yet.
 | The agent... | The bot... |
 |---|---|
 | gets a new prompt | perks up with an exclamation mark |
-| reads or searches files | looks down at a laptop |
-| edits or writes a file | bounces with sparks |
+| reads or searches files | works at its desk, screen lit |
+| edits or writes a file | bounces at its desk with sparks |
 | runs a command | runs to the server rack, steam rising |
 | searches or fetches the web | floats around |
 | spawns a subagent | a new bot pops in next to it, the brief in a bubble |
@@ -48,8 +48,42 @@ supported yet.
 | hits a failing tool | shakes and sweats |
 | needs your permission or attention | stops, waves, shows a question mark and "needs you" |
 | has been on one tool for 5 minutes, or failed 3 times in a row | sweats with a "stuck?" bubble |
-| finishes its turn | sits down; naps after two minutes |
+| messages another session | goes over in person, sends the mailman, or phones (see below) |
+| finishes its turn | takes a break in the studio; naps on the couch after two minutes |
 | (subagent) finishes | throws confetti, reports back, fades out |
+
+### The studio
+
+Every session is a small studio. Each bot has a desk, and what is on the desk
+depends on its role:
+
+| Temperament (from the role name) | On the desk | Favourite break |
+|---|---|---|
+| builder (engineers, developers) and the main agent | laptop (main: a big monitor) | coffee |
+| operator (devops, sre, kubernetes, cloud) | two monitors | coffee |
+| tester (qa, test, debug) | desktop with a tower | coffee |
+| guard (security, review, audit) | a red scanner screen | watering the plant |
+| explorer (explore, research) | a globe | snacks |
+| thinker (architect, planner, analyst) | a whiteboard | the couch |
+| scribe (writers, docs) | notebook and lamp | watering the plant |
+| wildcard (anything else) | laptop | the TV |
+
+A desk screen is lit only while that agent is really working. When an agent
+has finished its turn, its bot wanders off: to the coffee machine, the snack
+shelf, the plant (with a watering can), or the couch, where the TV turns on
+for whoever sits down. Where it goes on a break is made up; that it is on a
+break is real. A bot that needs you stays at its desk and waves.
+
+### Sessions talking to each other
+
+When one session messages another session, it is shown one of three ways:
+the sender walks out of its studio and into the other one, a mailman carries
+a letter over, or both pick up the phone. The message text is real; which of
+the three you see is picked by the page.
+
+This relies on Claude Code reporting the message when it is sent, and on the
+receiver's name matching another session's project folder or id. If the
+receiver cannot be found, the mailman still collects the letter.
 
 A bot's colour, face and manner come from its role name, so `rust-engineer`
 always looks like `rust-engineer`, and two of them are siblings rather than
@@ -98,6 +132,8 @@ To wipe it: `rm -r ~/.claude/agentarium`.
 ## Details
 
 - `AGENTARIUM_PORT` changes the port (default 4747).
+- Add `?demo` to the address for made-up agents, and `?demo&spot=couch`
+  (or `coffee`, `snack`, `plant`, `tv`) to see idle bots at one spot.
 - The viewer stops by itself after 30 minutes with no page open. The hooks
   keep recording either way, and the page replays the last 15 minutes when
   you open it.

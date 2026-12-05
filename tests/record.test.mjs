@@ -94,3 +94,8 @@ test("mask knows common key shapes and leaves long names and hashes alone", () =
   for (const k of keys) assert.ok(!mask(`key ${k} here`).includes(k), k);
   for (const fine of ["handleSubmitButtonClickEventListenerFormValidation", "see commit " + "abcdefabcdef".repeat(3) + "abcd"]) assert.equal(mask(fine), fine);
 });
+
+test("a message keeps what kind of receiver it has", () => {
+  assert.equal(pre("SendMessage", { to: "api", message: "hi", recipient_kind: "session" }).kind, "session");
+  assert.equal(pre("SendMessage", { to: "a1", message: "hi" }).kind, undefined);
+});

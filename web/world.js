@@ -10,7 +10,9 @@ const TOOL_LOOK = {
   Agent: ["hop", "stars"], SendMessage: ["follow", "none"],
 };
 
-export const createWorld = () => ({ tanks: new Map(), messages: [], seen: new Set() });
+export const createWorld = () => ({ tanks: new Map(), messages: [], visits: [], seen: new Set() });
+
+export const STYLES = ["visit", "mail", "call"]; // how one session reaches another
 
 function botFor(world, r) {
   let tank = world.tanks.get(r.session);
@@ -39,6 +41,17 @@ function message(world, tank, from, to, text, ts) {
 // the receiver of a message is named by agent id or by name; show the name
 function resolve(tank, to) {
   for (const b of tank.bots.values()) if (b.agent === to || b.name === to) return b;
+  return null;
+}
+
+// a receiver outside this session: another session's id, project folder or agent
+function findAcross(world, tank, to) {
+  if (!to) return null;
+  for (const t of world.tanks.values()) {
+    if (t === tank || t.endedAt) continue;
+    if (t.session === to || t.project === to || (to.length >= 8 && t.session.startsWith(to))) return { tank: t, bot: t.bots.get(`${t.session}:main`) ?? [...t.bots.values()][0] };
+    for (const b of t.bots.values()) if (b.agent === to || (!b.main && b.name === to)) return { tank: t, bot: b };
+  }
   return null;
 }
 
@@ -77,9 +90,16 @@ export function apply(world, r) {
       look(bot, ...(Object.hasOwn(TOOL_LOOK, r.tool) ? TOOL_LOOK[r.tool] : ["pace", "none"]));
       if (r.tool === "Agent") { message(world, tank, bot.name, r.to || "agent", r.text, r.ts); say(bot, r.text || "", r.ts); }
       if (r.tool === "SendMessage") {
-        const dest = resolve(tank, r.to);
+        const dest = resolve(tank, r.to), far = dest ? null : findAcross(world, tank, r.to);
         bot.target = dest?.key ?? null;
-        message(world, tank, bot.name, dest?.name ?? r.to ?? "someone", r.text, r.ts);
+        if (far || (!dest && r.kind && r.kind !== "agent")) {
+          // one session reaching another (or someone we cannot see): goes over in person, by mail or by phone
+          const style = STYLES.includes(r.style) ? r.style : STYLES[Math.abs(Math.floor(r.ts / 1000)) % STYLES.length];
+          world.visits.push({ ts: r.ts, style, text: r.text || "", from: bot.key, fromSession: tank.session, fromName: `${tank.project}/${bot.name}`, fromRole: bot.role, fromMain: bot.main,
+            to: far?.bot?.key ?? null, toSession: far?.tank.session ?? null });
+          if (world.visits.length > 20) world.visits.shift();
+          message(world, tank, `${tank.project}/${bot.name}`, far ? `${far.tank.project}/${far.bot?.name ?? "main"}` : r.to, r.text, r.ts);
+        } else message(world, tank, bot.name, dest?.name ?? r.to ?? "someone", r.text, r.ts);
         say(bot, r.text || "…", r.ts);
       }
       break;

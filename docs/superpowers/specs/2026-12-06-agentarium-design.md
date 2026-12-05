@@ -313,3 +313,16 @@ following, chat, GitHub polling and Gemini are not carried over.
 - The canned idle lines per temperament.
 - How tanks are laid out and scaled when there are many bots.
 - File split inside `web/` beyond the reducer being pure and testable.
+
+## Additions after 0.1.0 (owner, 2026-12-06)
+
+- **Studio.** Each tank is a small studio: a desk per bot with a tool that
+  depends on its temperament (laptop, dual monitors, desktop, scanner, globe,
+  whiteboard, notebook; big monitor for the main agent), plus a couch and TV,
+  a plant, and a counter with a coffee machine and snacks. Idle bots take a
+  break at one of these; a waiting ("needs you") bot stays at its desk.
+- **Sessions reaching each other.** A SendMessage whose receiver is another
+  session (matched by project folder, session id, or an agent in another
+  tank) is shown as a visit in person, a mailman, or a phone call. The style
+  is the page's choice; the text is real. Untested against a real
+  session-to-session message: only the sender's hook event is assumed.
