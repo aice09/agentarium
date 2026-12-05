@@ -1,6 +1,6 @@
 {
   "name": "agentarium",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A terrarium for your Claude Code agents: a local page where every agent is a pixel bot acting out what it is really doing.",
   "author": {
     "name": "Carl Angelo Nievarez",

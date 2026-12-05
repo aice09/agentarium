@@ -44,6 +44,7 @@ export function demoEvents(t0 = 0, loop = 0) {
   shop(50, { event: "SubagentStop", text: "Yes, 18 of 18 green.", ...rust });
   shop(53, { event: "PermissionRequest", tool: "Bash", text: "Push the branch" });
   use(shop, 62, 3, "Bash", "Push the branch");
+  shop(56, { event: "PreToolUse", tool: "SendMessage", id: `d${loop}-x1`, to: "api-server", kind: "session", style: "visit", text: "Is staging back? Our checkout tests need it." });
   shop(66, { event: "Stop" });
 
   // api-server: an operator chases an outage while a reviewer and a scout look around
@@ -72,6 +73,7 @@ export function demoEvents(t0 = 0, loop = 0) {
   api(57, { event: "SubagentStop", text: "Stable for 5 minutes. It was the 2 s timeout.", ...sre });
   api(60, { event: "PreCompact" });
   use(api, 63, 3, "Write", "incident-notes.md");
+  api(66, { event: "PreToolUse", tool: "SendMessage", id: `d${loop}-x2`, to: "shop", kind: "session", style: "mail", text: "Staging is stable again. It was a 2 s timeout." });
   api(68, { event: "Stop" });
 
   // handbook: a short session that comes and goes
@@ -83,6 +85,7 @@ export function demoEvents(t0 = 0, loop = 0) {
   use(docs, 44, 6, "Edit", "onboarding.md", writer);
   use(docs, 51, 3, "WebFetch", "example.org", writer);
   docs(56, { event: "SubagentStop", text: "Cut it from 900 words to 400.", ...writer });
+  docs(58, { event: "PreToolUse", tool: "SendMessage", id: `d${loop}-x3`, to: "api-server", kind: "session", style: "call", text: "Can I quote your incident notes in the handbook?" });
   docs(60, { event: "Stop" });
   docs(75, { event: "SessionEnd" });
 

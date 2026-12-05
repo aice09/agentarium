@@ -33,3 +33,16 @@ test("every look is drawable and readable on the dark page", () => {
   }
   for (const odd of [undefined, null, "", 5, "<b>"]) assert.ok(lookFor(odd, odd, false).color);
 });
+
+test("every role has a desk tool and break spots the studio knows", () => {
+  const tools = new Set(["laptop", "desktop", "dual", "scanner", "globe", "whiteboard", "notebook", "bigscreen"]);
+  const spots = new Set(["coffee", "snack", "couch", "tv", "plant", "desk"]);
+  for (const role of ["rust-engineer", "sre-engineer", "qa-engineer", "security-reviewer", "Explore", "system-architect", "technical-writer", "zzz", "main"]) {
+    const l = lookFor(role, "x", role === "main");
+    assert.ok(tools.has(l.tool), `${role}: ${l.tool}`);
+    assert.ok(l.idle.length && l.idle.every(s => spots.has(s)), `${role}: ${l.idle}`);
+  }
+  assert.equal(lookFor("sre-engineer", "x", false).tool, "dual");
+  assert.equal(lookFor("main", "x", true).tool, "bigscreen");
+  assert.notEqual(lookFor("rust-engineer", "x", false).tool, lookFor("system-architect", "x", false).tool);
+});

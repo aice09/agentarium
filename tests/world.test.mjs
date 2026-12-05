@@ -126,3 +126,22 @@ test("tool names that are also object properties are just unknown tools", () => 
   apply(w, rec({ event: "PreToolUse", tool: "constructor", id: "c" }));
   assert.equal(main(w).action, "pace");
 });
+
+test("a message to another session becomes a visit between tanks", () => {
+  const w = createWorld();
+  apply(w, { ts: T0, session: "s2", project: "api-server", event: "SessionStart" });
+  apply(w, rec({ event: "PreToolUse", tool: "SendMessage", id: "x1", to: "api-server", text: "is staging up?", style: "mail" }, T0 + S));
+  assert.equal(w.visits.length, 1);
+  const v = w.visits[0];
+  assert.deepEqual([v.style, v.fromSession, v.toSession, v.to, v.fromName, v.text], ["mail", "s", "s2", "s2:main", "p/main", "is staging up?"]);
+  assert.deepEqual([w.messages[0].from, w.messages[0].to], ["p/main", "api-server/main"]);
+  // by session id, and with no style given one is still picked
+  apply(w, rec({ event: "PreToolUse", tool: "SendMessage", id: "x2", to: "s2", text: "ping" }, T0 + 2 * S));
+  assert.ok(["visit", "mail", "call"].includes(w.visits[1].style));
+  // someone we cannot see, but known not to be a local agent: still goes out
+  apply(w, rec({ event: "PreToolUse", tool: "SendMessage", id: "x3", to: "elsewhere", kind: "session", text: "hello?" }, T0 + 3 * S));
+  assert.deepEqual([w.visits[2].toSession, w.visits[2].to], [null, null]);
+  // an unknown local agent is not a visit
+  apply(w, rec({ event: "PreToolUse", tool: "SendMessage", id: "x4", to: "gone", kind: "agent", text: "?" }, T0 + 4 * S));
+  assert.equal(w.visits.length, 3);
+});
