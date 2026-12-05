@@ -1,0 +1,15 @@
+{
+  "name": "agentarium",
+  "description": "agentarium: watch your Claude Code agents as pixel bots on a local page.",
+  "owner": {
+    "name": "Carl Angelo Nievarez",
+    "url": "https://github.com/aice09"
+  },
+  "plugins": [
+    {
+      "name": "agentarium",
+      "source": "./",
+      "description": "A terrarium for your Claude Code agents: a local page where every agent is a pixel bot acting out what it is really doing."
+    }
+  ]
+}

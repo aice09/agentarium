@@ -1,0 +1,126 @@
+# agentarium
+
+A terrarium for your Claude Code agents.
+
+agentarium is a Claude Code plugin. It opens a page on your own machine where
+every agent is a small pixel bot: your main sessions, their subagents, and
+agent-team teammates. The bots act out what the agents are really doing, and
+the messages agents send each other show up as speech bubbles.
+
+![Three sessions with their agents shown as pixel bots, speech bubbles and a message log](docs/screenshot.png)
+
+**[See the live demo](https://aice09.github.io/agentarium/)** (made-up agents, same page).
+
+## Install
+
+In Claude Code:
+
+```
+/plugin install agentarium --marketplace aice09/agentarium
+```
+
+Then, in any session:
+
+```
+/agentarium
+```
+
+Open the address it prints (`http://127.0.0.1:4747`). Leave the tab open next
+to your terminal and work as usual. Every Claude Code session on the machine
+shows up as its own "tank".
+
+You can also start the viewer yourself from a clone with `node bin/agentarium`.
+
+Needs Node 18 or newer. Works on Linux, WSL2 and macOS. Native Windows is not
+supported yet.
+
+## What the bots are doing
+
+| The agent... | The bot... |
+|---|---|
+| gets a new prompt | perks up with an exclamation mark |
+| reads or searches files | looks down at a laptop |
+| edits or writes a file | bounces with sparks |
+| runs a command | runs to the server rack, steam rising |
+| searches or fetches the web | floats around |
+| spawns a subagent | a new bot pops in next to it, the brief in a bubble |
+| messages another agent | walks over to it, the message in a bubble |
+| hits a failing tool | shakes and sweats |
+| needs your permission or attention | stops, waves, shows a question mark and "needs you" |
+| has been on one tool for 5 minutes, or failed 3 times in a row | sweats with a "stuck?" bubble |
+| finishes its turn | sits down; naps after two minutes |
+| (subagent) finishes | throws confetti, reports back, fades out |
+
+A bot's colour, face and manner come from its role name, so `rust-engineer`
+always looks like `rust-engineer`, and two of them are siblings rather than
+clones. Roles map to eight temperaments (guard, tester, operator, explorer,
+builder, thinker, scribe, wildcard) that set how a bot moves and what it
+mutters when idle. The main agent of a session is the bigger teal bot.
+
+Bright bubbles are real: actual messages and states. Dim bubbles are idle
+chatter the bot made up.
+
+## What is recorded, and where
+
+The plugin's hooks write one short line per agent event to
+`~/.claude/agentarium/events.jsonl`. The file is readable only by you and
+never leaves your machine: the viewer listens on `127.0.0.1` only, makes no
+outside requests, and has no telemetry.
+
+Recorded:
+
+- the event and tool name, the session and agent ids, the role, and the name
+  of the project folder
+- for file tools, the file's name (not its path or contents)
+- for commands, the short description of the command
+- for searches, the first 60 characters of the pattern or the query
+- messages between agents (spawn briefs, messages, final reports), cut to 300
+  characters
+
+Never recorded:
+
+- your prompts
+- the text of shell commands
+- the output of any tool
+- file contents
+
+Anything that looks like a token or key is replaced with `•••` before it is
+written. This is pattern matching, so treat it as a safety net, not a
+guarantee: if an agent writes a password into a message to another agent,
+that message is in the log.
+
+The log is capped at about 10 MB (it rotates at 5 MB and keeps one old file).
+To wipe it: `rm -r ~/.claude/agentarium`.
+
+## Details
+
+- `AGENTARIUM_PORT` changes the port (default 4747).
+- The viewer stops by itself after 30 minutes with no page open. The hooks
+  keep recording either way, and the page replays the last 15 minutes when
+  you open it.
+- The hooks run in the background and always succeed, so a broken viewer
+  cannot slow down or block an agent.
+- No dependencies and no build step. `node --test` runs the tests.
+- The page is view-only. It cannot stop, answer or approve anything.
+
+## Known limits
+
+- Agent teams: teammates are drawn from what the lead does (spawning,
+  messaging, task events). Whether each teammate's own tool activity shows up
+  depends on Claude Code running plugin hooks inside teammates, which has not
+  been tested yet. See [docs/hook-capture.md](docs/hook-capture.md).
+- Built against Claude Code 2.1.323.
+
+## Uninstall
+
+```
+/plugin uninstall agentarium
+rm -r ~/.claude/agentarium
+```
+
+## Where the bot comes from
+
+The bot is the terminal pet from [github.com/aice09](https://github.com/aice09).
+The design notes are in [docs/superpowers/specs](docs/superpowers/specs).
+
+MIT licensed.

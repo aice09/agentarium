@@ -159,7 +159,7 @@ subagent run and one agent-team run on 2.1.323. The design's fallbacks:
 
 ```
 ┌ agentarium ───────────────────────────────── 3 sessions · 7 agents ┐
-│ ┌ plm-platform ───────────────────┐ ┌ talaan-core ───────────────┐ │
+│ ┌ shop ───────────────────────────┐ ┌ api-server ────────────────┐ │
 │ │      "reviewing auth.rs"        │ │                            │ │
 │ │  ▟█▙      ▟█▙ ⚡    ▟█▙ zzz     │ │   ▟█▙ ?   "needs you"      │ │
 │ │  main    rust-eng   qa-eng      │ │   main                     │ │
