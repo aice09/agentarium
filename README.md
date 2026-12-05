@@ -7,7 +7,7 @@ every agent is a small pixel bot: your main sessions, their subagents, and
 agent-team teammates. The bots act out what the agents are really doing, and
 the messages agents send each other show up as speech bubbles.
 
-![Three sessions shown as small studios: bots at their desks, one visiting another session, one on the phone](docs/screenshot.png)
+![A three-floor building, one session per floor: bots at their desks, a visitor from another floor, two on the phone](docs/screenshot.png)
 
 **[See the live demo](https://aice09.github.io/agentarium/)** (made-up agents, same page).
 
@@ -27,7 +27,7 @@ Then, in any session:
 
 Open the address it prints (`http://127.0.0.1:4747`). Leave the tab open next
 to your terminal and work as usual. Every Claude Code session on the machine
-shows up as its own "tank".
+shows up as its own floor of one building.
 
 You can also start the viewer yourself from a clone with `node bin/agentarium`.
 
@@ -48,7 +48,7 @@ supported yet.
 | hits a failing tool | shakes and sweats |
 | needs your permission or attention | stops, waves, shows a question mark and "needs you" |
 | has been on one tool for 5 minutes, or failed 3 times in a row | sweats with a "stuck?" bubble |
-| messages another session | goes over in person, sends the mailman, or phones (see below) |
+| messages another session | takes the elevator or the ladder to that floor, sends the mailman, or phones (see below) |
 | finishes its turn | takes a break in the studio; naps on the couch after two minutes |
 | (subagent) finishes | throws confetti, reports back, fades out |
 
@@ -76,10 +76,12 @@ break is real. A bot that needs you stays at its desk and waves.
 
 ### Sessions talking to each other
 
-When one session messages another session, it is shown one of three ways:
-the sender walks out of its studio and into the other one, a mailman carries
-a letter over, or both pick up the phone. The message text is real; which of
-the three you see is picked by the page.
+All sessions share one building, one floor each (the first session is the
+ground floor). When one session messages another, it is shown one of four
+ways: the sender rides the elevator to the other floor, climbs the ladder
+there, a mailman brings a letter up, or both pick up the phone. Visitors walk
+up to the bot they came for, say the message, and go back the way they came.
+The message text is real; which of the four you see is picked by the page.
 
 This relies on Claude Code reporting the message when it is sent, and on the
 receiver's name matching another session's project folder or id. If the
@@ -131,6 +133,9 @@ To wipe it: `rm -r ~/.claude/agentarium`.
 
 ## Details
 
+- Views: the `view` menu at the top switches between **side** (the default:
+  it shows what everyone is doing best) and **top** (a floor plan from
+  above). The choice is remembered; `?view=top` sets it from the address.
 - `AGENTARIUM_PORT` changes the port (default 4747).
 - Add `?demo` to the address for made-up agents, and `?demo&spot=couch`
   (or `coffee`, `snack`, `plant`, `tv`) to see idle bots at one spot.

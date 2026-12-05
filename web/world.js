@@ -12,7 +12,7 @@ const TOOL_LOOK = {
 
 export const createWorld = () => ({ tanks: new Map(), messages: [], visits: [], seen: new Set() });
 
-export const STYLES = ["visit", "mail", "call"]; // how one session reaches another
+export const STYLES = ["elevator", "ladder", "mail", "call"]; // how one session reaches another floor of the building
 
 function botFor(world, r) {
   let tank = world.tanks.get(r.session);
@@ -93,7 +93,7 @@ export function apply(world, r) {
         const dest = resolve(tank, r.to), far = dest ? null : findAcross(world, tank, r.to);
         bot.target = dest?.key ?? null;
         if (far || (!dest && r.kind && r.kind !== "agent")) {
-          // one session reaching another (or someone we cannot see): goes over in person, by mail or by phone
+          // one session reaching another (or someone we cannot see): takes the elevator or the ladder, sends the mailman, or phones
           const style = STYLES.includes(r.style) ? r.style : STYLES[Math.abs(Math.floor(r.ts / 1000)) % STYLES.length];
           world.visits.push({ ts: r.ts, style, text: r.text || "", from: bot.key, fromSession: tank.session, fromName: `${tank.project}/${bot.name}`, fromRole: bot.role, fromMain: bot.main,
             to: far?.bot?.key ?? null, toSession: far?.tank.session ?? null });

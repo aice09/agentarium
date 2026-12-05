@@ -1,19 +1,27 @@
-// Wires the event stream to the world model and draws every tank.
+// Wires the event stream to the world model and draws the building: one floor per session.
 import { createWorld, apply, tick } from "./world.js";
 import { lookFor } from "./look.js";
-import { use, makeSprite, moveSprite, drawBot, drawParts, drawScene, drawDesk, drawLink, drawBubble, drawLabel, burst, studio, STATION } from "./bot.js";
+import { use, makeSprite, moveSprite, drawBot, drawBotTop, drawParts, drawScene, drawSceneTop, drawDesk, drawDeskTop, drawLink, drawBubble, drawLabel, burst, studio, STATION } from "./bot.js";
 import { demoEvents, DEMO_MS } from "./demo.js";
 
-const RATIO = 0.27; // tank height / width
+const RATIO = 0.23; // floor height / width
 const world = createWorld();
-const views = new Map(); // session -> { el, title, count, ctx, sprites, parts }
+const views = new Map(); // session -> { el, title, count, canvas, ctx, sprites, callers, parts }
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const params = new URLSearchParams(location.search);
 const demo = params.has("demo") || !["127.0.0.1", "localhost"].includes(location.hostname);
 const MAILMAN = { color: "#4f7fe0", eyes: "pupil", mouth: "10010110", size: 1 };
 const pose = ["coffee", "snack", "couch", "tv", "plant", "desk"].find(s => s === params.get("spot"));
+const CLIMB = 60; // units a bot climbs to be off the floor
 let frame = 0;
+
+// side view shows what everyone is doing best, so it is the default; the choice is remembered
+const VIEWS = ["side", "top"];
+const saved = { get: () => { try { return localStorage.getItem("agentarium.view"); } catch { return null; } }, set: v => { try { localStorage.setItem("agentarium.view", v); } catch {} } };
+let view = VIEWS.find(v => v === params.get("view")) ?? VIEWS.find(v => v === saved.get()) ?? "side";
+$("view").value = view;
+$("view").onchange = e => { view = e.target.value; saved.set(view); };
 
 function viewFor(tank) {
   let v = views.get(tank.session);
@@ -21,26 +29,45 @@ function viewFor(tank) {
   const box = el("section", "tank"), h = el("h2"), title = el("span"), count = el("span", "n"), canvas = el("canvas");
   canvas.setAttribute("role", "img");
   h.append(title, count); box.append(h, canvas); $("tanks").append(box);
-  views.set(tank.session, v = { el: box, title, count, canvas, ctx: canvas.getContext("2d"), sprites: new Map(), parts: [] });
+  views.set(tank.session, v = { el: box, title, count, canvas, ctx: canvas.getContext("2d"), sprites: new Map(), callers: new Map(), parts: [] });
   return v;
 }
 
-function drawTank(tank, now, wall) {
-  const v = viewFor(tank), bots = [...tank.bots.values()], n = bots.length;
-  // more bots: the studio gets wider in units, so everything is drawn smaller
+// ride the ladder: step toward being off the floor (on) or back down (off). returns how far up or down the bot is.
+function climb(sp, on, dir) {
+  if (on) sp.climbDir = dir;
+  sp.climb = Math.max(0, Math.min(CLIMB, (sp.climb ?? 0) + (on ? 0.9 : -0.9)));
+  return sp.climb * (sp.climbDir ?? 1);
+}
+
+function drawTank(tank, floor, floors, now, wall) {
+  const v = viewFor(tank), bots = [...tank.bots.values()], n = bots.length, top = view === "top";
   // draw at the canvas's real size on screen so text stays sharp
   const dpr = window.devicePixelRatio || 1, CW = Math.max(300, Math.round(v.canvas.clientWidth * dpr)), CH = Math.round(CW * RATIO);
-  if (v.canvas.width !== CW) { v.canvas.width = CW; v.canvas.height = CH; }
-  const W = Math.max(190, 118 + n * STATION), U = CW / W, H = CH / U, FLOOR = H - 28 * dpr / U;
-  v.title.textContent = tank.project;
+  if (v.canvas.width !== CW || v.canvas.height !== CH) { v.canvas.width = CW; v.canvas.height = CH; }
+  // more bots: the studio gets wider in units, so everything is drawn smaller
+  const W = Math.max(200, 128 + n * STATION), U = CW / W, H = CH / U, FLOOR = H - 28 * dpr / U;
+  v.title.textContent = `${floor + 1}F · ${tank.project}`;
   v.count.textContent = `${n} agent${n === 1 ? "" : "s"}`;
   v.el.classList.toggle("ended", !!tank.endedAt);
-  v.canvas.setAttribute("aria-label", `${tank.project}: ` + bots.map(b => `${b.name} ${b.state}`).join(", "));
+  v.canvas.setAttribute("aria-label", `floor ${floor + 1}, ${tank.project}: ` + bots.map(b => `${b.name} ${b.state}`).join(", "));
   use(v.ctx, U, dpr);
   const S = studio(W), spread = Math.max(STATION, (S.counter - 4 - S.desks) / n);
-  drawScene(W, H, FLOOR, now, bots.some(b => b.action === "rack"), !!tank.endedAt, wall - (v.tvAt ?? 0) < 500);
+  const LANE = { high: 9, mid: H / 2 - 5, low: H - 21 }; // top view: at the desks and counter, the walkway, the couch
+  const busy = bots.some(b => b.action === "rack"), tvOn = wall - (v.tvAt ?? 0) < 500, liftOpen = wall - (v.liftAt ?? 0) < 700;
+  if (top) drawSceneTop(W, H, now, busy, !!tank.endedAt, tvOn, liftOpen); else drawScene(W, H, FLOOR, now, busy, !!tank.endedAt, tvOn, liftOpen);
   const looks = bots.map(bot => lookFor(bot.role, bot.key, bot.main)), homes = bots.map((_, i) => S.desks + i * spread);
-  bots.forEach((bot, i) => drawDesk(homes[i] + 12 * looks[i].size + 1, FLOOR, looks[i].tool, bot.state === "working" || bot.state === "stuck", now));
+  bots.forEach((bot, i) => {
+    const on = bot.state === "working" || bot.state === "stuck";
+    if (top) drawDeskTop(homes[i], looks[i].tool, on, now); else drawDesk(homes[i] + 12 * looks[i].size + 1, FLOOR, looks[i].tool, on, now);
+  });
+  const floorOf = session => floors.indexOf(session);
+  // draws one bot in the current view and returns where its bubble hangs
+  const paint = (sp, look, o, lane) => {
+    if (!top) return drawBot(sp, look, now, { ...o, floor: FLOOR });
+    sp.y = (sp.y ?? LANE.high) + (LANE[lane] - (sp.y ?? LANE.high)) * 0.12;
+    return drawBotTop(sp, look, now, { ...o, alpha: o.alpha * (1 - Math.min(1, Math.abs(o.raise ?? 0) / 25)) });
+  };
 
   const drawn = [];
   bots.forEach((bot, i) => {
@@ -51,9 +78,9 @@ function drawTank(tank, now, wall) {
       const from = v.sprites.get(`${tank.session}:main`);
       const fresh = from && wall - bot.born < 3000; // older bots (replay, reload) just stand where they belong
       v.sprites.set(bot.key, sp = makeSprite(fresh ? from.x + 8 : home, look.color));
-      if (fresh) burst(v.parts, sp.x, FLOOR);
+      if (fresh) burst(v.parts, sp.x, top ? LANE.high + 10 : FLOOR);
     }
-    let action = bot.action, line = "", prop = null, raise = 0, goto;
+    let action = bot.action, line = "", prop = null, raise = 0, goto, lane = "high", hidden = false;
     if (bot.state === "idle") {
       // on a break: the bot wanders to its favourite corner of the studio. made up, like the dim lines.
       if (wall > (sp.idleUntil ?? 0)) {
@@ -62,58 +89,84 @@ function drawTank(tank, now, wall) {
         sp.line = Math.random() < 0.3 ? look.lines[Math.floor(Math.random() * look.lines.length)] : "";
         sp.lineUntil = wall + 4000;
       }
-      const napping = bot.action === "nap", spot = napping ? "couch" : pose ?? sp.spot;
-      const at = spot === "desk" ? home : (spot === "tv" ? S.couch : S[spot]) + (spot === "couch" || spot === "tv" ? (i % 2) * 8 : (i % 3) * 2);
+      const napping = bot.action === "nap", spot = napping ? "couch" : pose ?? sp.spot, soft = spot === "couch" || spot === "tv";
+      const at = spot === "desk" ? home : (spot === "tv" ? S.couch : S[spot]) + (soft ? (i % 2) * 8 : (i % 3) * 2);
       if (pose) sp.x = at; // ?spot=couch puts idle bots straight there, for screenshots
       if (Math.abs(sp.x - at) > 3) { action = "follow"; goto = at; }
-      else if (spot === "couch" || spot === "tv") { action = napping ? "nap" : "sit"; raise = 3; if (!napping) v.tvAt = wall; }
+      else if (soft) { action = napping ? "nap" : "sit"; raise = 3; lane = "low"; if (!napping) v.tvAt = wall; }
       else if (spot === "desk") action = "sit";
-      else { action = "stay"; prop = { coffee: "cup", snack: "snack", plant: "can" }[spot]; }
+      else { action = "stay"; prop = { coffee: "cup", snack: "snack", plant: "can" }[spot]; if (spot === "plant") lane = "low"; }
       if (wall < sp.lineUntil) line = sp.line;
     } else sp.idleUntil = 0;
-    // reaching another session: on the phone, holding a letter, or gone over there in person
-    const out = world.visits.findLast(x => x.from === bot.key && wall - x.ts < 11000), inc = world.visits.findLast(x => x.to === bot.key && x.style === "call" && wall - x.ts < 9000);
+
+    // reaching another floor: on the phone, holding a letter, or on the way there by elevator or ladder
+    const out = world.visits.findLast(x => x.from === bot.key && wall - x.ts < 11000);
+    const ringing = world.visits.findLast(x => x.to === bot.key && x.style === "call" && wall - x.ts < 9000);
     sp.free = false;
-    if (inc || out?.style === "call") { prop = "phone"; action = "stay"; }
+    if (ringing || out?.style === "call") { prop = "phone"; action = "stay"; }
     else if (out?.style === "mail" && wall - out.ts < 4000) prop = "mail";
-    else if (out?.style === "visit" && out.toSession) { sp.free = true; action = "follow"; goto = -18; }
+    else if (out?.style === "elevator" && out.toSession) {
+      sp.free = true; action = "follow"; goto = S.lift;
+      if (Math.abs(sp.x - S.lift) < 4) { hidden = true; v.liftAt = wall; } // inside the elevator
+    }
+    const up = out && floorOf(out.toSession) > floor ? 1 : -1;
+    const onLadder = out?.style === "ladder" && !!out.toSession;
+    if (onLadder || sp.climb > 0) {
+      sp.free = true; action = "follow"; goto = S.ladder;
+      raise = climb(sp, onLadder && Math.abs(sp.x - S.ladder) < 4, up);
+    }
+    if (action === "follow" && goto != null && Math.abs(sp.x - goto) > 3) lane = "mid";
+    if (bot.action === "rack") lane = "high";
+
     const dest = bot.target && v.sprites.get(bot.target);
     moveSprite(sp, action, home, W, look.speed, now, goto ?? (dest ? dest.x + (sp.x < dest.x ? -15 : 15) : undefined));
     const fading = bot.state === "done" && !bot.main ? Math.max(0.15, 1 - (wall - bot.doneAt) / 20000) : 1;
     const gaze = [dest ? Math.sign(dest.x - sp.x) : Math.sign(Math.round(sp.vx * 3)), bot.effect === "laptop" ? 1 : 0];
-    const [bx, by] = drawBot(sp, look, now, { action, effect: bot.effect, frame, floor: FLOOR, parts: v.parts, alpha: fading, wave: bot.state === "waiting", gaze, prop, raise });
-    drawn.push({ bot, sp, look, bx, by, dest, line });
+    const [bx, by] = paint(sp, look, { action, effect: bot.effect, frame, parts: v.parts, alpha: hidden ? 0 : fading, wave: bot.state === "waiting", gaze, prop, raise }, lane);
+    drawn.push({ bot, sp, look, bx, by, dest, line, away: hidden || Math.abs(raise) > 20 });
   });
   for (const key of v.sprites.keys()) if (!tank.bots.has(key)) v.sprites.delete(key);
 
-  // callers at the door: a visitor from another session, or the mailman with a letter
-  v.callers ??= new Map();
+  // callers from other floors: a visitor stepping out of the elevator or off the ladder, or the mailman
   for (const x of world.visits) {
-    const age = wall - x.ts, here = x.toSession ? x.toSession === tank.session : x.fromSession === tank.session;
-    if (x.style === "call" || !here || age > 12000 || (x.style === "visit" && !x.toSession)) continue;
-    const whom = v.sprites.get(x.toSession ? x.to : x.from), mail = x.style === "mail";
+    const age = wall - x.ts, here = x.toSession ? x.toSession === tank.session : x.fromSession === tank.session && x.style !== "call";
+    if (x.style === "call" || !here || age > 13000 || (!x.toSession && x.style !== "mail")) continue;
+    if (age < 2500 && x.toSession) continue; // still on the way
+    const whom = v.sprites.get(x.toSession ? x.to : x.from), mail = x.style === "mail", ladder = x.style === "ladder";
     const look = mail ? MAILMAN : lookFor(x.fromRole, x.from, x.fromMain);
-    const there = whom ? whom.x - 15 : 30, leaving = age > 8500;
+    const door = ladder ? S.ladder : S.lift, there = whom ? whom.x - 15 : 40, leaving = age > 9000;
+    const cameFrom = floorOf(x.fromSession) > floor ? 1 : -1;
     let sp = v.callers.get(x.ts);
-    // seen late (page just opened): already standing there instead of walking in
-    if (!sp) { v.callers.set(x.ts, sp = makeSprite(age > 2500 ? there : -16, look.color)); sp.free = true; }
-    moveSprite(sp, "follow", there, W, 1.3, now, leaving ? -18 : there);
-    const arrived = Math.abs(sp.x - there) < 4 && !leaving;
-    const [bx, by] = drawBot(sp, look, now, { action: "follow", effect: "none", frame, floor: FLOOR, parts: v.parts, alpha: 1, gaze: [leaving ? -1 : 1, 0], cap: mail, prop: mail && (x.toSession ? !leaving : leaving) ? "mail" : null });
-    drawn.push({ bot: { name: mail ? "mailman" : x.fromName, state: "", say: arrived && x.toSession ? x.text : "", sayAt: wall, key: "" }, sp, look, bx, by });
+    if (!sp) {
+      // seen late (page just opened): already standing there instead of walking in
+      v.callers.set(x.ts, sp = makeSprite(age > 5500 ? there : door, look.color));
+      sp.free = true;
+      if (ladder && age <= 5500) { sp.climb = CLIMB; sp.climbDir = cameFrom; }
+    }
+    const atDoor = Math.abs(sp.x - door) < 4;
+    const raise = ladder ? climb(sp, leaving && atDoor, cameFrom) : 0;
+    const landed = !ladder || sp.climb === 0;
+    moveSprite(sp, "follow", there, W, 1.3, now, leaving || !landed ? door : there);
+    if (!ladder && atDoor) v.liftAt = wall;
+    const arrived = Math.abs(sp.x - there) < 4 && !leaving, gone = leaving && atDoor && !ladder;
+    const [bx, by] = paint(sp, look, { action: "follow", effect: "none", frame, parts: v.parts, alpha: gone ? 0 : 1, gaze: [leaving ? Math.sign(door - sp.x) : 1, 0], cap: mail, raise,
+      prop: mail && (x.toSession ? !leaving : leaving) ? "mail" : null }, arrived ? "high" : "mid");
+    drawn.push({ bot: { name: mail ? "mailman" : x.fromName, state: "", say: arrived && x.toSession ? x.text : "", sayAt: wall, key: "" }, sp, look, bx, by, away: gone || Math.abs(raise) > 20 });
   }
-  for (const [ts, ] of v.callers) if (wall - ts > 12000) v.callers.delete(ts);
+  for (const ts of v.callers.keys()) if (wall - ts > 13000) v.callers.delete(ts);
   drawParts(v.parts);
 
   for (const d of drawn) {
-    const { bot, sp, look } = d;
-    drawLabel(bot.name, sp.x, FLOOR, bot.state === "waiting" ? "#ffd166" : bot.state === "stuck" ? "#ff7b72" : "#8b949e", spread - 1);
-    if (d.dest && wall - bot.sayAt < 4000) drawLink(sp.x + 6, d.by + 2, d.dest.x + 6, FLOOR - 10, now);
+    const { bot, sp } = d;
+    if (d.away) continue;
+    drawLabel(bot.name, sp.x, top ? sp.y + 10 * d.look.size : FLOOR, bot.state === "waiting" ? "#ffd166" : bot.state === "stuck" ? "#ff7b72" : "#8b949e", spread - 1);
+    if (d.dest && wall - bot.sayAt < 4000) drawLink(sp.x + 6, d.by + 2, d.dest.x + 6, top ? d.dest.y + 4 : FLOOR - 10, now);
   }
   // bubbles last so they sit on top; the newest one on top of all
   drawn.sort((a, b) => a.bot.sayAt - b.bot.sayAt);
   for (const d of drawn) {
     const { bot, look } = d;
+    if (d.away) continue;
     const real = bot.say && (bot.state === "waiting" || bot.state === "stuck" || wall - bot.sayAt < 7000);
     if (real) drawBubble(bot.say, d.bx, d.by, look.color, false, CW);
     else if (d.line) drawBubble(d.line, d.bx, d.by, look.color, true, CW);
@@ -138,12 +191,12 @@ function drawMessages() {
 
 function render(now) {
   frame++;
-  const wall = Date.now();
-  for (const tank of world.tanks.values()) drawTank(tank, now, wall);
+  const wall = Date.now(), floors = [...world.tanks.keys()];
+  floors.forEach((session, i) => drawTank(world.tanks.get(session), i, floors, now, wall));
   for (const [session, v] of views) if (!world.tanks.has(session)) { v.el.remove(); views.delete(session); }
   const agents = [...world.tanks.values()].reduce((n, t) => n + t.bots.size, 0);
-  $("count").textContent = `${world.tanks.size} session${world.tanks.size === 1 ? "" : "s"} · ${agents} agent${agents === 1 ? "" : "s"}`;
-  $("empty").hidden = world.tanks.size > 0;
+  $("count").textContent = `${floors.length} floor${floors.length === 1 ? "" : "s"} · ${agents} agent${agents === 1 ? "" : "s"}`;
+  $("empty").hidden = floors.length > 0;
   drawMessages();
   requestAnimationFrame(render);
 }

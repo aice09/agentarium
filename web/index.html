@@ -13,13 +13,22 @@
   h1 { margin: 0; font-size: 18px; color: var(--accent); }
   h1::before { content: "~/"; color: var(--dim); }
   #count { color: var(--dim); }
-  #mode { margin-left: auto; color: var(--dim); }
+  #views { margin-left: auto; }
+  #mode { color: var(--dim); }
   #banner { margin: 6px 18px 0; padding: 10px 14px; border: 1px dashed var(--line); border-radius: 8px; color: var(--dim); }
   #banner b { color: var(--text); }
   #banner code { color: var(--accent); user-select: all; }
   #banner a { color: var(--accent); }
-  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 14px; padding: 14px 18px; }
-  .tank { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); transition: opacity 1s; }
+  /* one building: every session is a floor, the first one at the bottom */
+  main { display: flex; flex-direction: column-reverse; max-width: 1100px; margin: 14px auto; padding: 0 18px; }
+  .tank { border: 1px solid var(--line); border-bottom-width: 0; overflow: hidden; background: var(--panel); transition: opacity 1s; }
+  .tank:first-of-type { border-bottom-width: 1px; border-radius: 0 0 10px 10px; }
+  .tank:last-of-type { border-radius: 10px 10px 0 0; }
+  .tank:only-of-type { border-radius: 10px; }
+  #views { display: flex; gap: 6px; align-items: center; color: var(--dim); }
+  #view { font: inherit; color: var(--text); background: #161b22; border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; }
+  #talk, footer, #banner { max-width: 1064px; margin-left: auto; margin-right: auto; }
+  #talk { margin-bottom: 18px; } footer { padding-left: 0; padding-right: 0; }
   .tank.ended { opacity: .45; }
   .tank h2 { display: flex; gap: 8px; align-items: center; margin: 0; padding: 7px 12px; font-size: 13px; font-weight: 400; border-bottom: 1px solid var(--line); background: #161b22; }
   .tank h2::before { content: "● ● ●"; letter-spacing: 1px; color: #3b4456; font-size: 10px; }
@@ -40,6 +49,7 @@
 <header>
   <h1>agentarium</h1>
   <span id="count" role="status">0 sessions · 0 agents</span>
+  <label id="views">view <select id="view"><option value="side">side</option><option value="top">top</option></select></label>
   <span id="mode"></span>
 </header>
 <div id="banner" hidden>
@@ -47,7 +57,7 @@
   Install: <code>/plugin install agentarium --marketplace aice09/agentarium</code> then run <code>/agentarium</code>.
   <a href="https://github.com/aice09/agentarium">Source and details</a>
 </div>
-<main id="tanks" aria-label="Agent sessions">
+<main id="tanks" aria-label="Agent sessions, one floor each">
   <p id="empty">no agents yet. start a Claude Code session, or add <code>?demo</code> to the address to see a made-up one.</p>
 </main>
 <section id="talk" aria-label="Messages between agents">

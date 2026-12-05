@@ -42,9 +42,10 @@ export function demoEvents(t0 = 0, loop = 0) {
   shop(43, { event: "SubagentStart", ...rust });
   use(shop, 44, 5, "Bash", "Run the edge tests", rust);
   shop(50, { event: "SubagentStop", text: "Yes, 18 of 18 green.", ...rust });
+  shop(46, { event: "PreToolUse", tool: "SendMessage", id: `d${loop}-x4`, to: `demo-docs-${loop}`, kind: "session", style: "ladder", text: "Please add the cart rounding rule to the handbook." });
   shop(53, { event: "PermissionRequest", tool: "Bash", text: "Push the branch" });
   use(shop, 62, 3, "Bash", "Push the branch");
-  shop(56, { event: "PreToolUse", tool: "SendMessage", id: `d${loop}-x1`, to: "api-server", kind: "session", style: "visit", text: "Is staging back? Our checkout tests need it." });
+  shop(56, { event: "PreToolUse", tool: "SendMessage", id: `d${loop}-x1`, to: "api-server", kind: "session", style: "elevator", text: "Is staging back? Our checkout tests need it." });
   shop(66, { event: "Stop" });
 
   // api-server: an operator chases an outage while a reviewer and a scout look around

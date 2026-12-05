@@ -137,7 +137,7 @@ test("a message to another session becomes a visit between tanks", () => {
   assert.deepEqual([w.messages[0].from, w.messages[0].to], ["p/main", "api-server/main"]);
   // by session id, and with no style given one is still picked
   apply(w, rec({ event: "PreToolUse", tool: "SendMessage", id: "x2", to: "s2", text: "ping" }, T0 + 2 * S));
-  assert.ok(["visit", "mail", "call"].includes(w.visits[1].style));
+  assert.ok(["elevator", "ladder", "mail", "call"].includes(w.visits[1].style));
   // someone we cannot see, but known not to be a local agent: still goes out
   apply(w, rec({ event: "PreToolUse", tool: "SendMessage", id: "x3", to: "elsewhere", kind: "session", text: "hello?" }, T0 + 3 * S));
   assert.deepEqual([w.visits[2].toSession, w.visits[2].to], [null, null]);
