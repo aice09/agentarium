@@ -45,10 +45,10 @@ export function moveSprite(sp, action, home, W, speed, now, targetX) {
   else if (action === "peek") { target = sway(8, 1800); maxV = 0.5; }
   else if (action === "hop") { target = sway(5, 1200); maxV = 0.5; }
   maxV *= speed;
-  const d = clamp(target, sp.free ? -20 : 1, W - 37) - sp.x;
+  const d = clamp(target, sp.free ? -2 : 11, sp.free ? W - 6 : W - 37) - sp.x;
   if (Math.abs(d) > 2) sp.vx += Math.sign(d) * 0.08;
   sp.vx = clamp(sp.vx * 0.9, -maxV, maxV);
-  sp.x = clamp(sp.x + sp.vx, sp.free ? -20 : 1, W - 14); sp.dist += Math.abs(sp.vx);
+  sp.x = clamp(sp.x + sp.vx, sp.free ? -2 : 11, sp.free ? W - 6 : W - 14); sp.dist += Math.abs(sp.vx);
   if (sp.jump === 0) { if (action === "dance") sp.vy = 1.1; else if (action === "bounce") sp.vy = 1.5; else if (action === "hop") sp.vy = 0.8; }
   sp.lift += ((action === "float" || action === "orbit" ? 5 + 2 * Math.sin(now / 400 + sp.phase) : 0) - sp.lift) * 0.08;
   sp.jump = Math.max(0, sp.jump + sp.vy); sp.vy = sp.jump > 0 ? sp.vy - 0.1 : 0;
@@ -135,7 +135,7 @@ export function drawParts(parts) {
 // where things stand in a studio that is W units wide. x is where a bot stands to use the thing.
 export const STATION = 22; // one bot plus its desk
 export function studio(W) {
-  return { plant: 9, couch: 16, tv: 16, tvX: 38, desks: 54, counter: W - 60, coffee: W - 73, snack: W - 39, rack: W - 22 };
+  return { lift: 0, plant: 18, couch: 26, tv: 26, tvX: 48, desks: 64, counter: W - 60, coffee: W - 73, snack: W - 39, rack: W - 22, ladder: W - 9 };
 }
 
 function screen(x, y, w, h, on, now, lit = "#7aa2f7") {
@@ -170,17 +170,22 @@ export function drawDesk(x, FLOOR, tool, on, now) {
 }
 
 // the room: a break corner on the left, a kitchen counter and the server rack on the right
-export function drawScene(W, H, FLOOR, now, busy, dim, tvOn) {
+export function drawScene(W, H, FLOOR, now, busy, dim, tvOn, liftOpen) {
   const S = studio(W);
   px(0, 0, W, H, dim ? "#0a0d12" : "#0d1117");
   px(0, FLOOR - 26, W, 0.5, "#161b22"); // a picture rail so the wall reads as a wall
   for (let k = 0; k < 4; k++) { const wx = 50 + k * Math.max(30, (W - 120) / 4); if (wx < W - 70) { px(wx, FLOOR - 24, 9, 7, "#161f2b"); px(wx + 4, FLOOR - 24, 0.5, 7, "#0d1117"); px(wx, FLOOR - 21, 9, 0.5, "#0d1117"); } } // windows at night
   px(0, FLOOR, W, 1, "#30363d");
-  // the door visitors and the mailman come through
-  px(-1, FLOOR - 19, 2.5, 19, "#3a2d20"); px(1.5, FLOOR - 19, 0.5, 19, "#5a4632"); px(0.8, FLOOR - 10, 0.6, 1.2, "#ffd166");
+  // the elevator: how visitors and the mailman get from floor to floor
+  px(0, FLOOR - 21, 10, 21, "#566074"); px(1, FLOOR - 19, 8, 19, liftOpen ? "#0a0d12" : "#3b4456");
+  if (liftOpen) { px(1, FLOOR - 19, 1.5, 19, "#3b4456"); px(7.5, FLOOR - 19, 1.5, 19, "#3b4456"); } else px(4.8, FLOOR - 19, 0.4, 19, "#2b3240");
+  px(4, FLOOR - 20.5, 2, 1, liftOpen ? "#3ddc97" : "#ffd166");
+  // the ladder next to the rack runs through every floor
+  px(W - 5.5, 0, 0.6, H, "#8b6b4a"); px(W - 2, 0, 0.6, H, "#8b6b4a"); for (let y = 1; y < H; y += 3) px(W - 5.5, y, 4, 0.5, "#8b6b4a");
+  const P = 9;
   // plant
-  px(3, FLOOR - 3, 4, 3, "#b5651d"); px(2.5, FLOOR - 3.5, 5, 1, "#c97a2b");
-  px(4.5, FLOOR - 9, 1, 6, "#2f9e6a"); px(2, FLOOR - 8, 2.5, 2, "#3ddc97"); px(5.5, FLOOR - 7, 2.5, 2, "#3ddc97"); px(3.5, FLOOR - 11, 2, 2.5, "#3ddc97"); px(5.5, FLOOR - 10, 1.5, 1.5, "#2f9e6a");
+  px(P + 3, FLOOR - 3, 4, 3, "#b5651d"); px(P + 2.5, FLOOR - 3.5, 5, 1, "#c97a2b");
+  px(P + 4.5, FLOOR - 9, 1, 6, "#2f9e6a"); px(P + 2, FLOOR - 8, 2.5, 2, "#3ddc97"); px(P + 5.5, FLOOR - 7, 2.5, 2, "#3ddc97"); px(P + 3.5, FLOOR - 11, 2, 2.5, "#3ddc97"); px(P + 5.5, FLOOR - 10, 1.5, 1.5, "#2f9e6a");
   // couch
   const c = S.couch - 2;
   px(c, FLOOR - 10, 22, 7, "#5b4580"); px(c - 1, FLOOR - 7, 2, 7, "#6b529a"); px(c + 21, FLOOR - 7, 2, 7, "#6b529a"); px(c + 1, FLOOR - 3, 20, 3, "#7d62b3");
@@ -247,4 +252,70 @@ export function drawLabel(text, x, FLOOR, color, room = 16) {
   const max = Math.max(4, Math.min(16, Math.floor(room * U / (7.3 * K)))), t = text.length > max ? text.slice(0, max - 1) + "…" : text, w = ctx.measureText(t).width;
   ctx.fillStyle = color;
   ctx.fillText(t, (x + 6) * U - w / 2, (FLOOR + 1) * U + 15 * K);
+}
+
+// ---- top view: the same studio seen from above ------------------------------------------------
+
+const TOP_TOOL = { laptop: ["#7aa2f7", 6], desktop: ["#3ddc97", 6], dual: ["#ffd166", 10], scanner: ["#ff6b6b", 6], bigscreen: ["#5ec8c0", 10], globe: ["#3b82f6", 4], whiteboard: ["#e8eef5", 10], notebook: ["#e8eef5", 5] };
+
+export function drawSceneTop(W, H, now, busy, dim, tvOn, liftOpen) {
+  const S = studio(W);
+  px(0, 0, W, H, dim ? "#0a0d12" : "#10151c");
+  for (let y = 4; y < H - 1; y += 5) px(1, y, W - 2, 0.3, "#161b22"); // floorboards
+  px(0, 0, W, 1, "#30363d"); px(0, H - 1, W, 1, "#30363d"); px(0, 0, 1, H, "#30363d"); px(W - 1, 0, 1, H, "#30363d");
+  const mid = H / 2;
+  px(0, mid - 7, 5, 14, "#566074"); px(1, mid - 6, 3, 12, liftOpen ? "#0a0d12" : "#3b4456"); px(1, mid - 0.2, 3, 0.4, "#2b3240"); // elevator
+  px(W - 7, mid - 6, 6, 12, "#0a0d12"); px(W - 7, mid - 6, 0.6, 12, "#8b6b4a"); px(W - 1.6, mid - 6, 0.6, 12, "#8b6b4a"); for (let y = mid - 5; y < mid + 6; y += 3) px(W - 7, y, 6, 0.5, "#8b6b4a"); // ladder hatch
+  px(S.plant - 6, H - 8, 5, 5, "#b5651d"); px(S.plant - 5.5, H - 7.5, 4, 4, "#3ddc97"); px(S.plant - 4.5, H - 6.5, 2, 2, "#2f9e6a");
+  const c = S.couch - 2;
+  px(c, H - 6, 22, 4, "#5b4580"); px(c + 1, H - 10, 20, 5, "#7d62b3"); px(c - 1, H - 10, 2, 8, "#6b529a"); px(c + 21, H - 10, 2, 8, "#6b529a");
+  px(c + 6, H - 22, 10, 1.5, "#222a35"); px(c + 7, H - 20.5, 8, 0.6, tvOn ? ["#ef6f6c", "#ffd166", "#3ddc97", "#7aa2f7"][Math.floor(now / 450) % 4] : "#11161d"); // tv faces the couch
+  const k = S.counter;
+  px(k, 2, 20, 6, "#8b6b4a"); px(k + 1, 3, 6, 4, "#566074"); px(k + 3, 4, 2, 2, "#e8eef5");
+  ["#ffd166", "#ef6f6c", "#3ddc97"].forEach((col, i) => px(k + 11 + i * 2.7, 3.5, 2, 3, col));
+  px(S.rack, 2, 16, 7, "#2b3240");
+  for (let i = 0; i < 5; i++) { const on = (Math.floor(now / 150) + i * 3) % 7 > 1; px(S.rack + 1.5 + i * 2.8, 4, 2, 3, "#3b4456"); px(S.rack + 2 + i * 2.8, 5, 1, 1, busy ? (on ? "#ffd166" : "#7a5b17") : on ? "#3ddc97" : "#1f6f4f"); }
+}
+
+export function drawDeskTop(x, tool, on, now) {
+  const [col, w] = TOP_TOOL[tool] ?? TOP_TOOL.laptop;
+  px(x, 2, 12, 6, "#8b6b4a"); px(x, 7.5, 12, 0.5, "#5a4632");
+  if (tool === "globe") { px(x + 4, 3, 4, 4, col); px(x + 5 + (on ? Math.floor(now / 300) % 2 : 0), 4, 1.5, 1.5, "#3ddc97"); return; }
+  if (tool === "whiteboard") px(x + 1, 0.5, 10, 1.2, col);
+  else px(x + 6 - w / 2, 3, w, 1.5, on ? col : "#2b3240");
+  if (tool === "notebook") px(x + 9.5, 3, 1.5, 1.5, on ? "#ffd166" : "#7a5b17");
+  if (tool === "laptop" || tool === "notebook") px(x + 3.5, 5, 5, 2, tool === "laptop" ? "#6b7a99" : "#e8eef5");
+  if (tool === "dual") px(x + 5.8, 3, 0.4, 1.5, "#8b6b4a");
+}
+
+// a bot from above: square head, face on the side nearest the viewer. o as in drawBot; y is sp.y.
+export function drawBotTop(sp, look, now, o) {
+  const fx = o.effect, frame = o.frame, s = 10 * look.size, parts = o.parts;
+  const jitter = o.action === "shake" || fx === "sweat" ? (frame % 2) * 0.5 : 0, hop = ["bounce", "dance", "hop"].includes(o.action) ? Math.abs(Math.sin(now / 160 + sp.phase)) * 1.5 : 0;
+  const bx = sp.x + 6 - s / 2 + jitter, by = sp.y - hop;
+  const target = hex(look.color);
+  sp.body = sp.body.map((v, i) => v + (target[i] - v) * 0.06);
+  ctx.globalAlpha = o.alpha;
+  const B = rgb(sp.body), S = rgb(sp.body.map(v => v * 0.75));
+  px(bx + 1, by + s, s, 1, "#0a0d12"); // shadow
+  px(bx - 1, by + 3, 1, 3, S); px(bx + s, by + 3 - (o.wave ? (frame >> 3) % 2 * 2 : 0), 1, 3, S);
+  px(bx, by, s, s, B); px(bx + s - 1, by, 1, s, S); px(bx, by + s - 1, s, 1, S);
+  if (o.cap) px(bx, by, s, 3, "#2c55b8"); else px(bx + s / 2 - 1, by + 1, 2, 2, frame % 30 < 15 ? "#ff6b6b" : "#ffd166");
+  px(bx + 1, by + s * 0.45, s - 2, s * 0.4, SCREEN);
+  const shut = o.action === "nap" || now < sp.blinkUntil, ey = by + s * 0.55;
+  px(bx + 2, ey + (shut ? 1 : 0), 2, shut ? 0.6 : 2, EYE); px(bx + s - 4, ey + (shut ? 1 : 0), 2, shut ? 0.6 : 2, EYE);
+  const hand = { cup: "#e8eef5", snack: "#ffd166", can: "#7aa2f7", mail: "#e8eef5", phone: "#e8eef5" }[o.prop];
+  if (hand) px(bx + s + 1, by + 3, o.prop === "mail" ? 3 : 2, 2, hand);
+  if (o.prop === "phone") { const ring = Math.floor(now / 180) % 3; for (let k = 0; k <= ring; k++) px(bx + s + 4 + k * 1.5, by + 2 - k, 0.7, 2 + k * 2, "#ffd166"); }
+  if (fx === "glitch") for (let k = 0; k < 3; k++) px(bx - 2 + Math.random() * 4, by + Math.random() * s, 6 + Math.random() * 6, 1, pick(["#ff00aa", "#00e5ff", B]));
+  if (fx === "idea") glyph(bx + s / 2 - 1, by - 6, GLYPHS.bulb, "#ffd166");
+  if (fx === "question" || fx === "exclaim") glyph(bx + s / 2 - 1, by - 6 - (frame >> 4) % 2, GLYPHS[fx], "#ffd166");
+  if (fx === "stars" || fx === "sweat") for (let k = 0; k < 3; k++) { const t = now / 200 + k * 2.1; px(bx + s / 2 + Math.cos(t) * 8, by + s / 2 + Math.sin(t) * 8, 1, 1, "#ffd166"); }
+  const spawn = (every, p) => { if (frame % every === 0 && parts.length < 400) parts.push({ vx: 0, g: 0, ...p }); };
+  if (fx === "zzz") spawn(60, { kind: "z", x: bx + s, y: by - 2, vx: 0.04, vy: -0.06, life: 120, color: EYE });
+  if (fx === "sparks") spawn(5, { kind: "px", x: bx + Math.random() * s, y: by + Math.random() * s, vx: (Math.random() - 0.5) * 0.5, vy: (Math.random() - 0.5) * 0.5, life: 20, color: "#ffd166" });
+  if (fx === "confetti") spawn(6, { kind: "px", x: bx - 6 + Math.random() * 22, y: by - 6 + Math.random() * 22, vy: 0.05, life: 40, color: pick(CONFETTI) });
+  if (fx === "steam") spawn(9, { kind: "px", x: bx + 2 + Math.random() * 6, y: by - 1, vx: 0.03, vy: -0.1, life: 30, color: "#c9d6df" });
+  ctx.globalAlpha = 1;
+  return [sp.x, by + 2];
 }

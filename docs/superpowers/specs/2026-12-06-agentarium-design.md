@@ -326,3 +326,8 @@ following, chat, GitHub polling and Gemini are not carried over.
   tank) is shown as a visit in person, a mailman, or a phone call. The style
   is the page's choice; the text is real. Untested against a real
   session-to-session message: only the sender's hook event is assumed.
+- **One building, two views.** Sessions are floors of one building (first
+  session at the bottom). Visits between sessions go by elevator (left wall)
+  or ladder (right wall), besides the mailman and the phone. A `view` menu
+  switches between the side view (default) and a top-down floor plan; the
+  choice is kept in the browser.
