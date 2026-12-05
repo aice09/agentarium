@@ -1,6 +1,6 @@
 # agentarium: design
 
-Date: 2026-12-06. Status: waiting for the owner's approval.
+Date: 2026-12-06. Status: approved by the owner on 2026-12-06, with the additions in "Owner's additions".
 
 ## Intent
 
@@ -59,12 +59,12 @@ them, and who said what to whom. And it is fun to look at.
   only short summaries (see Event record), masks token-like strings, and
   writes the log with mode 600 outside any repository.
 - Hooks always exit 0, do one short append, and run as `"async": true`. They
-  run next to other plugins' hooks on the same events (the owner has an
-  approval-gate plugin) and must not interfere with them.
+  run next to other plugins' hooks on the same events and must not
+  interfere with them.
 - Node 18+ only, standard library only. Claude Code machines have Node; no
   Python, no npm install.
-- The owner's machine is WSL2 with little RAM and disk: the log is capped, the
-  server exits when nobody is watching, and nothing is written under /tmp.
+- Light on resources: the log is capped, the server exits when nobody is
+  watching, and nothing is written under /tmp.
 - Claude Code 2.1.323 is the version it was designed against.
 - Platforms: Linux, WSL2 and macOS. Native Windows is not supported in this
   version (no `.cmd` shim, file modes differ); the README says so.
@@ -248,10 +248,8 @@ following, chat, GitHub polling and Gemini are not carried over.
 
 ### Install
 
-While the repo is private: clone it and run `claude --plugin-dir ~/agentarium`,
-or add the local clone as a marketplace (`/plugin marketplace add ~/agentarium`).
-Once public: `/plugin install agentarium --marketplace aice09/agentarium`.
-The README documents the form that matches the repo's visibility.
+`/plugin install agentarium --marketplace aice09/agentarium`, or
+`claude --plugin-dir ~/agentarium` while developing.
 
 ## Testing
 
@@ -267,15 +265,33 @@ The README documents the form that matches the repo's visibility.
 - By hand, once: a real session with one subagent and one agent team, page
   open, screenshot.
 
-## Repository
+## Owner's additions (2026-12-06)
 
-`aice09/agentarium` on GitHub, **private** for now. Going public is the
-owner's decision, taken after the capture test confirms no sensitive text
-ends up in fixtures. MIT licence, README with a screenshot.
+1. **Public repo.** `aice09/agentarium` is made public. Before the switch,
+   check that no fixture, screenshot or doc holds text from a real session
+   beyond tool names and invented sample text.
+2. **Marketplace.** The repo is its own one-plugin marketplace
+   (`.claude-plugin/marketplace.json`). When the build is done the plugin is
+   installed on the owner's machine from it:
+   `/plugin install agentarium --marketplace aice09/agentarium`.
+3. **GitHub Pages.** `https://aice09.github.io/agentarium/` is a live demo:
+   the same page code, fed by a scripted loop of invented events instead of
+   the local server, with a short "what it is / how to install" header. It
+   is deployed by a GitHub Actions workflow from `web/` plus `demo/`. The
+   demo never contacts anything.
+4. **README.** What it is, a screenshot, install, `/agentarium`, what is and
+   is not recorded, supported platforms, link to the demo. MIT licence.
+5. **Bot design.** The bots are the square pixel bot from aice09/aice09
+   (already the plan, see Look and personality): same body, 3x3 eyes, 4x2
+   mouth, effects and actions.
 
 ## Calls made by the designer (not asked of the owner)
 
-- Name: agentarium. Private repo to start.
+- Name: agentarium.
+- "Put to marketplace" is read as: the repo's own marketplace plus a local
+  install, not a submission to someone else's marketplace.
+- The GitHub Pages site is a scripted demo (real agent data cannot leave the
+  machine, so a hosted page cannot show it).
 - Node, standard library only; SSE rather than WebSocket.
 - Command hook writing a file, rather than HTTP hooks straight to the
   server: the file survives the server being off and can be replayed.
