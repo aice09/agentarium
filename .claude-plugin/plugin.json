@@ -1,0 +1,19 @@
+{
+  "name": "agentarium",
+  "version": "0.1.0",
+  "description": "A terrarium for your Claude Code agents: a local page where every agent is a pixel bot acting out what it is really doing.",
+  "author": {
+    "name": "Carl Angelo Nievarez",
+    "url": "https://github.com/aice09"
+  },
+  "repository": "https://github.com/aice09/agentarium",
+  "homepage": "https://aice09.github.io/agentarium/",
+  "license": "MIT",
+  "keywords": [
+    "agents",
+    "subagents",
+    "agent-teams",
+    "visualization",
+    "pixel-art"
+  ]
+}

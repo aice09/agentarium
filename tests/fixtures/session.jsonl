@@ -1,0 +1,28 @@
+{"ts":1765000000000,"session":"s-demo","project":"shop","event":"SessionStart"}
+{"ts":1765000000500,"session":"s-demo","project":"shop","event":"UserPromptSubmit"}
+{"ts":1765000001400,"session":"s-demo","project":"shop","event":"PreToolUse","tool":"Read","id":"t1","text":"cart.rs"}
+{"ts":1765000001700,"session":"s-demo","project":"shop","event":"PostToolUse","tool":"Read","id":"t1"}
+{"ts":1765000002500,"session":"s-demo","project":"shop","event":"PreToolUse","tool":"Grep","id":"t2","text":"fn total"}
+{"ts":1765000002700,"session":"s-demo","project":"shop","event":"PostToolUse","tool":"Grep","id":"t2"}
+{"ts":1765000003600,"session":"s-demo","project":"shop","event":"PreToolUse","tool":"Agent","id":"t3","to":"rust-engineer","text":"Fix the rounding bug in cart totals"}
+{"ts":1765000003700,"session":"s-demo","project":"shop","event":"SubagentStart","agent":"a1b2c3","role":"rust-engineer"}
+{"ts":1765000004400,"session":"s-demo","project":"shop","event":"PreToolUse","tool":"Read","id":"t4","text":"cart.rs","agent":"a1b2c3","role":"rust-engineer"}
+{"ts":1765000004700,"session":"s-demo","project":"shop","event":"PostToolUse","tool":"Read","id":"t4","agent":"a1b2c3","role":"rust-engineer"}
+{"ts":1765000005600,"session":"s-demo","project":"shop","event":"PreToolUse","tool":"Edit","id":"t5","text":"cart.rs","agent":"a1b2c3","role":"rust-engineer"}
+{"ts":1765000006000,"session":"s-demo","project":"shop","event":"PostToolUse","tool":"Edit","id":"t5","agent":"a1b2c3","role":"rust-engineer"}
+{"ts":1765000006800,"session":"s-demo","project":"shop","event":"PreToolUse","tool":"Bash","id":"t6","text":"Run the cart tests","agent":"a1b2c3","role":"rust-engineer"}
+{"ts":1765000009300,"session":"s-demo","project":"shop","event":"PostToolUseFailure","tool":"Bash","id":"t6","ok":false,"agent":"a1b2c3","role":"rust-engineer"}
+{"ts":1765000010200,"session":"s-demo","project":"shop","event":"PreToolUse","tool":"Edit","id":"t7","text":"cart.rs","agent":"a1b2c3","role":"rust-engineer"}
+{"ts":1765000010500,"session":"s-demo","project":"shop","event":"PostToolUse","tool":"Edit","id":"t7","agent":"a1b2c3","role":"rust-engineer"}
+{"ts":1765000011100,"session":"s-demo","project":"shop","event":"PreToolUse","tool":"Bash","id":"t8","text":"Run the cart tests","agent":"a1b2c3","role":"rust-engineer"}
+{"ts":1765000013100,"session":"s-demo","project":"shop","event":"PostToolUse","tool":"Bash","id":"t8","agent":"a1b2c3","role":"rust-engineer"}
+{"ts":1765000013600,"session":"s-demo","project":"shop","event":"SubagentStop","text":"Fixed. Totals now round half up; 12 tests pass.","agent":"a1b2c3","role":"rust-engineer"}
+{"ts":1765000013700,"session":"s-demo","project":"shop","event":"PostToolUse","tool":"Agent","id":"t3"}
+{"ts":1765000014600,"session":"s-demo","project":"shop","event":"PreToolUse","tool":"SendMessage","id":"t9","to":"a1b2c3","text":"Thanks. Also add a test for empty carts."}
+{"ts":1765000014700,"session":"s-demo","project":"shop","event":"PostToolUse","tool":"SendMessage","id":"t9"}
+{"ts":1765000014900,"session":"s-demo","project":"shop","event":"SubagentStart","agent":"a1b2c3","role":"rust-engineer"}
+{"ts":1765000015800,"session":"s-demo","project":"shop","event":"SubagentStop","text":"Added test_empty_cart.","agent":"a1b2c3","role":"rust-engineer"}
+{"ts":1765000016500,"session":"s-demo","project":"shop","event":"PermissionRequest","tool":"Bash","text":"Push the branch"}
+{"ts":1765000020500,"session":"s-demo","project":"shop","event":"PreToolUse","tool":"Bash","id":"t10","text":"Push the branch"}
+{"ts":1765000022000,"session":"s-demo","project":"shop","event":"PostToolUse","tool":"Bash","id":"t10"}
+{"ts":1765000022600,"session":"s-demo","project":"shop","event":"Stop"}

@@ -1,0 +1,21 @@
+#!/usr/bin/env node
+// Starts the agentarium viewer, or just prints its address if it is already running.
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { start } from "../server/server.mjs";
+
+const port = Number(process.env.AGENTARIUM_PORT) || 4747;
+const url = `http://127.0.0.1:${port}`;
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const dir = process.env.AGENTARIUM_DIR || join(homedir(), ".claude", "agentarium");
+
+const running = await fetch(`${url}/health`, { signal: AbortSignal.timeout(1500) }).then(r => r.json()).then(j => j.agentarium === true).catch(() => false);
+if (running) { console.log(`agentarium is already running → ${url}`); process.exit(0); }
+try {
+  await start({ port, dir, webDir: join(root, "web") });
+  console.log(`agentarium → ${url}   (stops by itself after 30 minutes with no page open)`);
+} catch (e) {
+  console.error(e.code === "EADDRINUSE" ? `port ${port} is used by something else. try: AGENTARIUM_PORT=4748 agentarium` : `could not start: ${e.message}`);
+  process.exit(1);
+}

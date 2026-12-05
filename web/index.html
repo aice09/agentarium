@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agentarium</title>
+<meta name="description" content="A terrarium for your Claude Code agents: every agent is a pixel bot acting out what it is really doing.">
+<style>
+  :root { color-scheme: dark; --bg: #0a0d12; --panel: #0d1117; --line: #30363d; --text: #e6edf3; --dim: #8b949e; --accent: #5ec8c0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; padding: 14px 18px 6px; }
+  h1 { margin: 0; font-size: 18px; color: var(--accent); }
+  h1::before { content: "~/"; color: var(--dim); }
+  #count { color: var(--dim); }
+  #mode { margin-left: auto; color: var(--dim); }
+  #banner { margin: 6px 18px 0; padding: 10px 14px; border: 1px dashed var(--line); border-radius: 8px; color: var(--dim); }
+  #banner b { color: var(--text); }
+  #banner code { color: var(--accent); user-select: all; }
+  #banner a { color: var(--accent); }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 14px; padding: 14px 18px; }
+  .tank { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); transition: opacity 1s; }
+  .tank.ended { opacity: .45; }
+  .tank h2 { display: flex; gap: 8px; align-items: center; margin: 0; padding: 7px 12px; font-size: 13px; font-weight: 400; border-bottom: 1px solid var(--line); background: #161b22; }
+  .tank h2::before { content: "● ● ●"; letter-spacing: 1px; color: #3b4456; font-size: 10px; }
+  .tank h2 .n { margin-left: auto; color: var(--dim); }
+  canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+  #empty { grid-column: 1 / -1; padding: 60px 20px; text-align: center; color: var(--dim); border: 1px dashed var(--line); border-radius: 10px; }
+  #talk { margin: 0 18px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  #talk h2 { margin: 0; padding: 7px 12px; font-size: 13px; font-weight: 400; color: var(--dim); border-bottom: 1px solid var(--line); }
+  #log { list-style: none; margin: 0; padding: 8px 12px; max-height: 240px; overflow-y: auto; }
+  #log li { padding: 2px 0; overflow-wrap: anywhere; }
+  #log time, #log .where { color: var(--dim); }
+  #log .who { color: var(--accent); }
+  #log .none { color: var(--dim); }
+  footer { padding: 0 18px 18px; color: var(--dim); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>agentarium</h1>
+  <span id="count" role="status">0 sessions · 0 agents</span>
+  <span id="mode"></span>
+</header>
+<div id="banner" hidden>
+  <b>This is a demo with made-up agents.</b> agentarium is a Claude Code plugin: on your machine this page shows your real sessions, subagents and teammates as bots.
+  Install: <code>/plugin install agentarium --marketplace aice09/agentarium</code> then run <code>/agentarium</code>.
+  <a href="https://github.com/aice09/agentarium">Source and details</a>
+</div>
+<main id="tanks" aria-label="Agent sessions">
+  <p id="empty">no agents yet. start a Claude Code session, or add <code>?demo</code> to the address to see a made-up one.</p>
+</main>
+<section id="talk" aria-label="Messages between agents">
+  <h2>messages</h2>
+  <ol id="log" aria-live="polite"><li class="none">nobody has said anything yet.</li></ol>
+</section>
+<footer id="foot">Everything on this page comes from this machine and stays on it.</footer>
+<script type="module" src="main.js"></script>
+</body>
+</html>
