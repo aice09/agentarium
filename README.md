@@ -73,7 +73,9 @@ Recorded:
   of the project folder
 - for file tools, the file's name (not its path or contents)
 - for commands, the short description of the command
-- for searches, the first 60 characters of the pattern or the query
+- for file searches, the first 60 characters of the pattern; for web
+  searches, the first 80 characters of the query; for web fetches, the host
+- the subject line of tasks agents create or complete
 - messages between agents (spawn briefs, messages, final reports), cut to 300
   characters
 
@@ -87,7 +89,8 @@ Never recorded:
 Anything that looks like a token or key is replaced with `•••` before it is
 written. This is pattern matching, so treat it as a safety net, not a
 guarantee: if an agent writes a password into a message to another agent,
-that message is in the log.
+that message is in the log. Long mixed-case names with digits can be masked
+by mistake.
 
 The log is capped at about 10 MB (it rotates at 5 MB and keeps one old file).
 To wipe it: `rm -r ~/.claude/agentarium`.

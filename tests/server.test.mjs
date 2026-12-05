@@ -69,3 +69,13 @@ test("exits by itself when nobody watches", async () => {
   const { server } = await setup({ idleMs: 300 });
   await Promise.race([once(server, "close"), sleep(3000).then(() => { throw new Error("still running"); })]);
 });
+
+test("a null or odd JSON line cannot take the viewer down", async () => {
+  const { server, dir, port } = await setup();
+  writeFileSync(join(dir, "events.jsonl"), "null\n[1]\n7\n" + line({ ts: Date.now(), n: "ok" }));
+  const c = listen(port);
+  await sleep(400);
+  assert.deepEqual(c.got.map(g => g.n), ["ok"]);
+  assert.equal((await get(port, "/health")).status, 200);
+  c.close(); server.close(); server.closeAllConnections();
+});

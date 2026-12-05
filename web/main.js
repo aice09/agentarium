@@ -116,6 +116,7 @@ function render(now) {
 function runDemo() {
   $("banner").hidden = false;
   $("mode").textContent = "demo";
+  $("foot").textContent = "Demo: these agents are scripted. Nothing is loaded from or sent anywhere.";
   // ?t=45 starts the loop as if 45 seconds of it had already happened
   let skip = Math.max(0, Math.min(DEMO_MS / 1000 - 1, Number(params.get("t")) || 0)) * 1000, loop = 0;
   const play = () => {

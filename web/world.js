@@ -10,7 +10,7 @@ const TOOL_LOOK = {
   Agent: ["hop", "stars"], SendMessage: ["follow", "none"],
 };
 
-export const createWorld = () => ({ tanks: new Map(), messages: [] });
+export const createWorld = () => ({ tanks: new Map(), messages: [], seen: new Set() });
 
 function botFor(world, r) {
   let tank = world.tanks.get(r.session);
@@ -58,10 +58,15 @@ function settle(bot, now) {
 
 export function apply(world, r) {
   if (!r || typeof r !== "object" || !r.session || !r.event || !Number.isFinite(r.ts)) return;
+  // a reconnecting stream replays what was already shown; the same record only counts once
+  const sig = `${r.ts}|${r.session}|${r.agent ?? ""}|${r.event}|${r.id ?? ""}`;
+  if (world.seen.has(sig)) return;
+  world.seen.add(sig);
+  if (world.seen.size > 5000) world.seen.delete(world.seen.values().next().value);
   const { tank, bot } = botFor(world, r);
   tank.last = bot.last = r.ts;
   if (r.project) tank.project = r.project;
-  if (r.event !== "SessionEnd") tank.endedAt = null;
+  if (r.event !== "SessionEnd") { tank.endedAt = null; tank.closed = false; }
   const wake = () => { bot.state = bot.state === "stuck" ? "stuck" : "working"; bot.doneAt = null; bot.idleAt = null; bot.target = null; };
 
   switch (r.event) {
@@ -69,7 +74,7 @@ export function apply(world, r) {
     case "PreToolUse": {
       wake();
       if (r.id) bot.open.set(r.id, r.ts);
-      look(bot, ...(TOOL_LOOK[r.tool] ?? ["pace", "none"]));
+      look(bot, ...(Object.hasOwn(TOOL_LOOK, r.tool) ? TOOL_LOOK[r.tool] : ["pace", "none"]));
       if (r.tool === "Agent") { message(world, tank, bot.name, r.to || "agent", r.text, r.ts); say(bot, r.text || "", r.ts); }
       if (r.tool === "SendMessage") {
         const dest = resolve(tank, r.to);
@@ -96,7 +101,7 @@ export function apply(world, r) {
       break;
     }
     case "SessionEnd":
-      tank.endedAt = r.ts;
+      tank.endedAt = r.ts; tank.closed = true;
       for (const b of tank.bots.values()) { b.state = "done"; b.doneAt ??= r.ts; b.open.clear(); look(b, "sit", "none"); }
       break;
     default: break; // unknown or future events only count as a sign of life
@@ -107,11 +112,10 @@ export function apply(world, r) {
 
 export function tick(world, now) {
   for (const [id, tank] of world.tanks) {
-    if (!tank.endedAt && now - tank.last > 15 * MIN) {
-      tank.endedAt = now;
-      for (const b of tank.bots.values()) { b.state = "done"; b.doneAt ??= now; }
-    }
-    if (tank.endedAt && now - tank.endedAt > 60 * S) { world.tanks.delete(id); continue; }
+    // quiet for 15 minutes: shown dimmed but kept, since the session may only be waiting for its human.
+    // gone 60 s after a real SessionEnd, or after an hour of silence (a session that died without saying so).
+    if (!tank.endedAt && now - tank.last > 15 * MIN) tank.endedAt = now;
+    if (tank.endedAt && (tank.closed ? now - tank.endedAt > 60 * S : now - tank.last > 60 * MIN)) { world.tanks.delete(id); continue; }
     for (const [key, bot] of tank.bots) {
       // the main bot stays as long as its tank does
       settle(bot, now);

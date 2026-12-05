@@ -56,7 +56,7 @@ test("identity fields pass through", () => {
 });
 
 test("mask hides token-like runs only", () => {
-  for (const s of ["ghp_" + "a".repeat(36), "sk-" + "b1".repeat(15), "AKIA" + "C".repeat(16), "Bearer abc.def-ghi", "0123456789abcdef".repeat(3)]) {
+  for (const s of ["ghp_" + "a".repeat(36), "sk-" + "b1".repeat(15), "AKIA" + "C".repeat(16), "Bearer abc.def-ghi", "Zm9vYmFy0123+/".repeat(4)]) {
     const out = mask("token " + s + " end");
     assert.ok(out.includes("•••"), s);
     assert.ok(!out.includes(s), s);
@@ -87,4 +87,10 @@ test("rotates past 5 MB", () => {
   run(dir, JSON.stringify({ ...base, tool_name: "Read", tool_input: { file_path: "a" } }));
   assert.ok(existsSync(join(dir, "events.1.jsonl")));
   assert.equal(readFileSync(join(dir, "events.jsonl"), "utf8").trim().split("\n").length, 1);
+});
+
+test("mask knows common key shapes and leaves long names and hashes alone", () => {
+  const keys = ["AIza" + "Sy0".repeat(11) + "ab", "glpat-" + "x1".repeat(10), "hf_" + "Ab1".repeat(11) + "c", "sk_live_" + "9a".repeat(12), "xoxb-12345-abcdef", "eyJhbGciOi.eyJzdWIiOi.SflKxwRJSM"];
+  for (const k of keys) assert.ok(!mask(`key ${k} here`).includes(k), k);
+  for (const fine of ["handleSubmitButtonClickEventListenerFormValidation", "see commit " + "abcdefabcdef".repeat(3) + "abcd"]) assert.equal(mask(fine), fine);
 });

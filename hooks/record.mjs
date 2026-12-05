@@ -6,7 +6,8 @@ import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const SECRETS = /\b(?:gh[pousr]_\w{20,}|github_pat_\w{20,}|sk-[\w-]{20,}|AKIA[0-9A-Z]{16}|Bearer\s+[\w.~+/=-]+|[A-Za-z0-9+/_=-]{40,})/g;
+// known key prefixes, then any long run that mixes letters, digits and at least one of + / = _ - or upper+lower+digit
+const SECRETS = /\b(?:gh[pousr]_\w{20,}|github_pat_\w{20,}|glpat-[\w-]{20,}|hf_[A-Za-z0-9]{30,}|sk-[\w-]{20,}|sk_(?:live|test)_\w{16,}|xox[abposr]-[\w-]{8,}|AIza[\w-]{30,}|AKIA[0-9A-Z]{16}|eyJ[\w-]{6,}\.[\w-]{6,}\.[\w-]{6,}|Bearer\s+[\w.~+/=-]+|(?=[A-Za-z0-9+/_=-]*\d)(?=[A-Za-z0-9+/_=-]*[A-Z])(?=[A-Za-z0-9+/_=-]*[a-z])[A-Za-z0-9+/_=-]{40,})/g;
 export const mask = text => String(text).replace(SECRETS, "•••");
 
 const clip = (v, n) => mask(String(v ?? "").replace(/\s+/g, " ").trim()).slice(0, n);

@@ -72,13 +72,6 @@ test("done bots and ended tanks go away; a done bot can come back", () => {
   tick(w, T0 + 91 * S); assert.equal(w.tanks.size, 0);
 });
 
-test("a silent tank ends after 15 minutes", () => {
-  const w = createWorld();
-  apply(w, rec({ event: "Stop" }));
-  tick(w, T0 + 15 * M + S);
-  assert.ok(w.tanks.get("s").endedAt);
-  tick(w, T0 + 16 * M + 2 * S); assert.equal(w.tanks.size, 0);
-});
 
 test("unknown events and tools do not throw", () => {
   const w = createWorld();
@@ -105,4 +98,31 @@ test("teammate name wins as the bot name; messages cap at 50", () => {
   for (let i = 0; i < 60; i++) apply(w, rec({ event: "PreToolUse", tool: "SendMessage", id: "m" + i, to: "sam", text: "n" + i }, T0 + i));
   assert.equal(w.messages.length, 50);
   assert.equal(w.messages.at(-1).text, "n59");
+});
+
+test("the same record twice counts once (stream reconnects replay)", () => {
+  const w = createWorld();
+  const m = rec({ event: "PreToolUse", tool: "SendMessage", id: "m1", to: "x", text: "hi" });
+  apply(w, m); apply(w, { ...m });
+  assert.equal(w.messages.length, 1);
+});
+
+test("a quiet session dims but keeps its agents, and wakes up again", () => {
+  const w = createWorld();
+  apply(w, rec({ event: "SubagentStart", agent: "a1", role: "qa-engineer" }));
+  apply(w, rec({ event: "Stop" }, T0 + S));
+  tick(w, T0 + 17 * M);
+  const tank = w.tanks.get("s");
+  assert.ok(tank.endedAt);
+  assert.equal(tank.bots.size, 2);
+  apply(w, rec({ event: "UserPromptSubmit" }, T0 + 20 * M));
+  assert.equal(tank.endedAt, null);
+  assert.equal(tank.bots.size, 2);
+  tick(w, T0 + 20 * M + 61 * M); assert.equal(w.tanks.size, 0);
+});
+
+test("tool names that are also object properties are just unknown tools", () => {
+  const w = createWorld();
+  apply(w, rec({ event: "PreToolUse", tool: "constructor", id: "c" }));
+  assert.equal(main(w).action, "pace");
 });

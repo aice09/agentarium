@@ -6,7 +6,8 @@ import { extname, join, normalize, resolve, sep } from "node:path";
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json" };
 const LOCAL = /^(localhost|127\.0\.0\.1)(:\d+)?$/;
 
-const jsonLines = text => text.split("\n").filter(l => { try { return typeof JSON.parse(l) === "object"; } catch { return false; } });
+// only lines that are one JSON object with a time; anything else in the log is ignored
+const jsonLines = text => text.split("\n").filter(l => { try { const v = JSON.parse(l); return v !== null && typeof v === "object" && Number.isFinite(v.ts); } catch { return false; } });
 
 export function start({ port = 4747, dir, webDir, idleMs = 30 * 60 * 1000, replayMs = 15 * 60 * 1000 }) {
   const file = join(dir, "events.jsonl"), old = join(dir, "events.1.jsonl");
@@ -45,18 +46,18 @@ export function start({ port = 4747, dir, webDir, idleMs = 30 * 60 * 1000, repla
     try { path = decodeURIComponent(new URL(req.url, "http://x").pathname); } catch { res.writeHead(400).end(); return; }
     if (path === "/health") { res.writeHead(200, { "content-type": TYPES[".json"] }).end('{"agentarium":true}'); return; }
     if (path === "/events") {
-      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive", "cross-origin-resource-policy": "same-origin" });
       res.write("retry: 2000\n\n");
       poll(); replay(res);
       clients.add(res);
-      req.on("close", () => { clients.delete(res); lastClient = Date.now(); });
+      res.on("close", () => { clients.delete(res); lastClient = Date.now(); });
       return;
     }
     const root = resolve(webDir), target = resolve(join(root, normalize(path === "/" ? "/index.html" : path)));
     if (target !== root && !target.startsWith(root + sep)) { res.writeHead(403).end("forbidden"); return; }
     try {
       const body = readFileSync(target);
-      res.writeHead(200, { "content-type": TYPES[extname(target)] ?? "application/octet-stream", "cache-control": "no-store", "x-content-type-options": "nosniff" }).end(body);
+      res.writeHead(200, { "content-type": TYPES[extname(target)] ?? "application/octet-stream", "cache-control": "no-store", "x-content-type-options": "nosniff", "cross-origin-resource-policy": "same-origin" }).end(body);
     } catch { res.writeHead(404).end("not found"); }
   });
 
