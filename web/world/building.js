@@ -193,6 +193,19 @@ export function cleanConfig(raw) {
   return errors.length ? { errors } : { config };
 }
 
+// Who loses their place if the building changes from `before` to `after`: people standing in a room whose floor is gone,
+// or whose room (matched by floor and name) is not on the new floor. The editor lists them and asks before saving.
+export function displaced(before, after, people) {
+  return people.flatMap(p => {
+    const f = before.floors.find(x => x.id === p.floor), r = f && regionAt(f, Math.round(p.x), Math.round(p.y));
+    if (!r) return [];
+    const g = after.floors.find(x => x.id === p.floor);
+    if (!g) return [{ ...p, where: `${floorLabel(f)} ${f.name}`, why: "floor removed" }];
+    if (r.kind === "corridor" || r.kind === "core" || r.kind === "exit" || g.regions.some(x => x.name === r.name)) return [];
+    return [{ ...p, where: `${floorLabel(f)} ${r.name}`, why: "room removed" }];
+  });
+}
+
 export const KINDS = ["workspace", "meeting", "servers", "noc", "lab", "studio", "kitchen", "cafe", "lounge", "reception", "lobby", "library", "garden", "workshop", "storage", "loading", "electrical"];
 
 export const floorLabel = f => (f.level < 0 ? `B${-f.level}` : `L${f.level}`);
