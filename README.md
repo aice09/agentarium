@@ -3,12 +3,13 @@
 A terrarium for your Claude Code agents.
 
 agentarium is a Claude Code plugin. It opens a page on your own machine that
-shows a small startup office: every agent is a pixel person at a desk (your
-main sessions, their subagents, and agent-team teammates), every session is a
-floor of the building. The people act out what the agents are really doing,
-and the messages agents send each other show up as speech bubbles.
+shows one startup office that fills the window: every agent is a pixel person
+at a desk (your main sessions, their subagents, and agent-team teammates),
+and every session is a team with its own group of desks. The people act out
+what the agents are really doing, and the messages agents send each other
+show up as speech bubbles. Press **F** for full screen.
 
-![An office floor per session: people typing at their desks, a visitor from another floor talking to a colleague, an office cat](docs/screenshot.png)
+![One open office: four team areas with people at their desks, a lounge and kitchen, a server room with a maintenance tech, a meeting room, and the conversations beside it](docs/screenshot.png)
 
 **[See the live demo](https://aice09.github.io/agentarium/)** (made-up agents, same page).
 
@@ -28,7 +29,7 @@ Then, in any session:
 
 Open the address it prints (`http://127.0.0.1:4747`). Leave the tab open next
 to your terminal and work as usual. Every Claude Code session on the machine
-shows up as its own floor of one building.
+shows up as its own team in the same office.
 
 You can also start the viewer yourself from a clone with `node bin/agentarium`.
 
@@ -41,22 +42,38 @@ supported yet.
 |---|---|
 | gets a new prompt | gets an exclamation mark over the head |
 | reads, searches, edits or writes files | types at the desk, back to you, screen lit |
-| runs a command that takes more than a moment | walks to the server closet |
+| runs a command | keeps typing; the lights on the server racks turn yellow |
+| creates or completes a task | walks to the whiteboard and adds a sticky note |
 | spawns a subagent | a new colleague walks in from the elevator and takes a desk |
 | messages another agent | walks over to that desk, the message in a bubble |
 | hits a failing tool | gets a red cross over the head |
 | needs your permission or attention | turns around, waves, shows a question mark and "needs you" |
 | has been on one tool for 5 minutes, or failed 3 times in a row | turns around with a red "!" and a "stuck?" bubble |
-| messages another session | takes the elevator or the ladder to that floor, sends the mailman, or phones (see below) |
+| messages another session | walks over (same project), or meets in the meeting room, sends the mailman, or phones (see below) |
 | finishes its turn | takes a break in the studio; naps on the couch after two minutes |
 | (subagent) finishes | reports back, then leaves by the elevator |
 
 ### The office
 
-Every session is one floor: a desk grid, a lounge with a couch and TV, a
-kitchen with a fridge, coffee machine, snacks and a water cooler, a server
-closet, plants, and an office cat or dog that wanders around and naps (it is
-only there for company). People walk along the aisles at a steady pace.
+All sessions share one open office. Every session is a team with eight desks
+on its own coloured rug, labelled with the project folder; sessions working
+in the same project get the same colour and sit next to each other
+(`shop #1`, `shop #2`). Around the teams:
+
+- a **lounge** with a couch and TV, and a **kitchen** with a fridge, coffee
+  machine, snacks and a water cooler;
+- a **server room** with a row of racks. Only operators (devops, sre,
+  kubernetes, cloud, infra roles) have their desk in there;
+- a **meeting room**, a **whiteboard** that collects a sticky note for every
+  task an agent creates or completes, and a **status screen** on the wall
+  with live bars: agents working (green), waiting for you (yellow), idle
+  (grey);
+- an **elevator**, where new subagents walk in and finished ones leave.
+
+A maintenance tech looks after the racks, the plants and the coffee machine,
+and a cat and a dog wander around. They are staff and pets, not agents: they
+are only there to keep the place alive. People walk along the aisles at a
+steady pace, carrying their own tool.
 What is on a desk depends on the role:
 
 | Temperament (from the role name) | On the desk | Favourite break |
@@ -78,12 +95,16 @@ break is real. A bot that needs you stays at its desk and waves.
 
 ### Sessions talking to each other
 
-All sessions share one building, one floor each (the first session is the
-ground floor). When one session messages another, it is shown one of four
-ways: the sender rides the elevator to the other floor, climbs the ladder
-there, a mailman brings a letter up, or both pick up the phone. Visitors walk
-up to the bot they came for, say the message, and go back the way they came.
-The message text is real; which of the four you see is picked by the page.
+When one session messages another, what you see depends on who they are:
+
+- **Same project:** they are one team, so the sender simply walks over to
+  the other session's desk and says it.
+- **Different projects:** both walk to the meeting room and talk across the
+  table, or a mailman comes in by the elevator, collects the letter at the
+  sender's desk and hands it over, or both pick up the phone.
+
+The message text is real; which of the three ways two different projects use
+is picked by the page.
 
 This relies on Claude Code reporting the message when it is sent, and on the
 receiver's name matching another session's project folder or id. If the
@@ -136,11 +157,14 @@ To wipe it: `rm -r ~/.claude/agentarium`.
 ## Details
 
 - Views: the `view` menu at the top switches between **office** (the
-  default) and **classic** (the earlier side view with robots). The choice
-  is remembered; `?view=classic` sets it from the address.
+  default) and **classic** (the earlier side view with robots, one floor per
+  session). The choice is remembered; `?view=classic` sets it from the address.
+- **F** or the `full screen` button fills the screen with the office; **C**
+  or the `conversations` button shows or hides the message list.
 - `AGENTARIUM_PORT` changes the port (default 4747).
-- Add `?demo` to the address for made-up agents, and `?demo&spot=couch`
-  (or `coffee`, `snack`, `plant`, `tv`) to see idle bots at one spot.
+- Add `?demo` to the address for made-up agents. In the classic view,
+  `?demo&spot=couch` (or `coffee`, `snack`, `plant`, `tv`) shows idle bots
+  at one spot.
 - The viewer stops by itself after 30 minutes with no page open. The hooks
   keep recording either way, and the page replays the last 15 minutes when
   you open it.
