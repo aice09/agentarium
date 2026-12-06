@@ -165,4 +165,53 @@ export function validate(building) {
   return errors;
 }
 
+// A building config from outside (the page, a saved file) made safe: known keys only, bounded sizes and strings.
+// Returns { config } or { errors }. generate() + validate() then check that the building itself is sound.
+export function cleanConfig(raw) {
+  const errors = [], text = (v, max = 60) => String(v ?? "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, max);
+  if (!raw || typeof raw !== "object") return { errors: ["the building must be an object"] };
+  const floors = Array.isArray(raw.floors) ? raw.floors : [];
+  if (!floors.length || floors.length > 20) errors.push("a building has 1 to 20 floors");
+  const config = { name: text(raw.name) || "Agentarium HQ", description: text(raw.description, 200), floors: [] };
+  const ids = new Set();
+  floors.slice(0, 20).forEach((f, i) => {
+    const level = Math.trunc(Number(f?.level));
+    if (!Number.isFinite(level) || level === 0 || Math.abs(level) > 20) { errors.push(`floor ${i + 1}: level must be -20..-1 or 1..20`); return; }
+    const id = level < 0 ? `b${-level}` : `l${level}`;
+    if (ids.has(id)) { errors.push(`two floors on level ${level}`); return; }
+    ids.add(id);
+    const out = { id, level, name: text(f.name) || TEMPLATES[f.template]?.name || `Floor ${level}`, template: Object.hasOwn(TEMPLATES, f.template) ? f.template : "office" };
+    if (Object.hasOwn(SIZES, f.size)) out.size = f.size;
+    for (const k of ["width", "height"]) if (f[k] != null) { const n = Math.trunc(Number(f[k])); if (Number.isFinite(n)) out[k] = n; }
+    if (Array.isArray(f.rooms)) {
+      if (f.rooms.length > 30) errors.push(`${id}: at most 30 rooms on a floor`);
+      out.rooms = f.rooms.slice(0, 30).map(r => (Array.isArray(r) ? r : [])).map(r => [text(r[0]) || "Room", text(r[1], 30) || "general", KINDS.includes(r[2]) ? r[2] : "workspace", Math.max(1, Math.min(5, Math.trunc(Number(r[3])) || 1)), r[4] === true]);
+      if (!out.rooms.length) errors.push(`${id}: a floor needs at least one room`);
+    }
+    config.floors.push(out);
+  });
+  // floors stack without gaps, above ground from 1 and below from -1
+  for (const f of config.floors) { const below = f.level - Math.sign(f.level); if (below && !ids.has(below < 0 ? `b${-below}` : `l${below}`)) errors.push(`no floor on level ${below}, under ${f.id}`); }
+  // bound the work every search and every frame does: the walkable area of the whole building
+  if (!errors.length) { const area = generate(config).floors.reduce((s, f) => s + f.width * f.height, 0); if (area > MAX_AREA) errors.push(`the building is too big: ${area} tiles, at most ${MAX_AREA}; use fewer or smaller floors`); }
+  return errors.length ? { errors } : { config };
+}
+
+// Who loses their place if the building changes from `before` to `after`: people standing in a room whose floor is gone,
+// or whose room (matched by floor and name) is not on the new floor. The editor lists them and asks before saving.
+export function displaced(before, after, people) {
+  return people.flatMap(p => {
+    const f = before.floors.find(x => x.id === p.floor), r = f && regionAt(f, Math.round(p.x), Math.round(p.y));
+    if (!r) return [];
+    const g = after.floors.find(x => x.id === p.floor);
+    if (!g) return [{ ...p, where: `${floorLabel(f)} ${f.name}`, why: "floor removed" }];
+    if (r.kind === "corridor" || r.kind === "core" || r.kind === "exit" || g.regions.some(x => x.name === r.name)) return [];
+    return [{ ...p, where: `${floorLabel(f)} ${r.name}`, why: "room removed" }];
+  });
+}
+
+export const MAX_AREA = 30000; // about 17 medium floors full of rooms (the most the wizard offers)
+
+export const KINDS = ["workspace", "meeting", "servers", "noc", "lab", "studio", "kitchen", "cafe", "lounge", "reception", "lobby", "library", "garden", "workshop", "storage", "loading", "electrical"];
+
 export const floorLabel = f => (f.level < 0 ? `B${-f.level}` : `L${f.level}`);

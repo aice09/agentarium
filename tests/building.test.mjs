@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generate, validate, defaultFloors, reachable, passable, regionAt, mayEnter, floorLabel, TEMPLATES } from "../web/world/building.js";
+import { generate, validate, defaultFloors, reachable, passable, regionAt, mayEnter, floorLabel, TEMPLATES, cleanConfig, displaced } from "../web/world/building.js";
 import { furnish } from "../web/world/furnish.js";
 
 const build = (b, a, extra = {}) => generate({ name: "Test HQ", floors: defaultFloors(b, a), ...extra });
@@ -93,4 +93,38 @@ test("all default floors share one width, and a floor with many rooms widens the
 
 test("the same config always gives the same building", () => {
   assert.deepEqual(JSON.stringify(build(1, 3)), JSON.stringify(build(1, 3)));
+});
+
+test("a config from outside is cleaned: unknown keys dropped, sizes bounded, levels checked", () => {
+  const { config } = cleanConfig({ name: "X".repeat(500), evil: 1, floors: [{ level: 1, template: "nope", rooms: [["<b>Lab</b>", "r&d", "rocket", 99, "yes"]] }, { level: -1, template: "infrastructure", width: "70" }] });
+  assert.equal(config.name.length, 60);
+  assert.equal(config.evil, undefined);
+  assert.deepEqual(config.floors[0], { id: "l1", level: 1, name: "Floor 1", template: "office", rooms: [["<b>Lab</b>", "r&d", "workspace", 5, false]] });
+  assert.equal(config.floors[1].width, 70);
+  assert.deepEqual(validate(generate(config)), []);
+  assert.ok(cleanConfig({ floors: [] }).errors);
+  assert.ok(cleanConfig({ floors: [{ level: 0 }] }).errors[0].includes("level"));
+  assert.ok(cleanConfig({ floors: Array.from({ length: 21 }, (_, i) => ({ level: i + 1 })) }).errors);
+  assert.ok(cleanConfig(null).errors);
+});
+
+test("removing a floor or a room names the people it would displace; renaming the floor does not", () => {
+  const before = generate({ name: "T", floors: defaultFloors(1, 2) });
+  const l2 = before.floors.find(f => f.id === "l2"), room = l2.regions.find(r => r.kind !== "corridor" && r.kind !== "core" && r.kind !== "exit");
+  const people = [{ id: "a", label: "Ana", floor: "l2", x: room.x, y: room.y }, { id: "b", label: "Bo", floor: "l1", x: 1, y: l2.height - 1 }];
+  const noTop = generate({ name: "T", floors: defaultFloors(1, 1) });
+  assert.deepEqual(displaced(before, noTop, people).map(p => [p.id, p.why]), [["a", "floor removed"]]);
+  const cfg = defaultFloors(1, 2).map(f => (f.id === "l2" ? { ...f, name: "Renamed" } : f));
+  assert.deepEqual(displaced(before, generate({ name: "T", floors: cfg }), people), []);
+  const rooms = TEMPLATES[cfg.find(f => f.id === "l2").template].rooms.filter(r => r[0] !== room.name);
+  const fewer = generate({ name: "T", floors: cfg.map(f => (f.id === "l2" ? { ...f, rooms } : f)) });
+  assert.deepEqual(displaced(before, fewer, people).map(p => [p.id, p.why]), [["a", "room removed"]]);
+});
+
+test("cleanConfig refuses gaps between floors and buildings too big to walk", () => {
+  assert.match(cleanConfig({ floors: [{ level: 1 }, { level: 3 }] }).errors.join(), /no floor on level 2/);
+  assert.match(cleanConfig({ floors: [{ level: -2 }, { level: 1 }] }).errors.join(), /no floor on level -1/);
+  const huge = { floors: Array.from({ length: 20 }, (_, i) => ({ level: i + 1, width: 200, height: 30 })) };
+  assert.match(cleanConfig(huge).errors.join(), /too big/);
+  assert.ok(cleanConfig({ floors: [...defaultFloors(5, 12)] }).config, "the largest building the wizard offers still fits");
 });

@@ -161,10 +161,14 @@ To wipe it: `rm -r ~/.claude/agentarium`.
   session). The choice is remembered; `?view=classic` sets it from the address.
 - **F** or the `full screen` button fills the screen with the office; **C**
   or the `conversations` button shows or hides the message list.
-- **building (preview)** in the `view` menu is the first step of the redesign: the whole office building
+- **building (preview)** in the `view` menu is the redesign in progress: the whole office building
   cut open from the front, every floor visible, drawn from a data model. Pick a floor to zoom in, drag to
-  move, scroll to zoom, double-click to fit. No people yet. `?floors=2,6` tries two
-  basements and six floors. Plan and decisions: [docs/redesign/PLAN.md](docs/redesign/PLAN.md).
+  move, scroll to zoom, double-click to fit. The people walking it are simulated staff showing how
+  movement works (stairs, lift, doors, nobody on the same tile); your agents move in at a later milestone.
+  `set up building` lets you choose the floors and rooms; it is saved in `~/.claude/agentarium/building.json`.
+  Saving needs the address `/agentarium` prints (it ends in `#t=…`, a key that only lets that page save).
+  `?floors=2,6` tries two basements and six floors. Plan and decisions: [docs/redesign/PLAN.md](docs/redesign/PLAN.md),
+  how the building works: [docs/world/BUILDING_MODEL.md](docs/world/BUILDING_MODEL.md).
 - `AGENTARIUM_PORT` changes the port (default 4747).
 - Add `?demo` to the address for made-up agents. In the classic view,
   `?demo&spot=couch` (or `coffee`, `snack`, `plant`, `tv`) shows idle bots

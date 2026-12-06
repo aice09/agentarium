@@ -6,6 +6,9 @@ import { drawOffice } from "./office.js";
 import { generate, defaultFloors, floorLabel } from "./world/building.js";
 import { furnish } from "./world/furnish.js";
 import { createSectionView } from "./render/section.js";
+import { createStaff, tickStaff } from "./world/staff.js";
+import { position } from "./world/crowd.js";
+import { openSetup } from "./ui/setup.js";
 import { demoEvents, DEMO_MS } from "./demo.js";
 
 const RATIO = 0.23; // floor height / width
@@ -31,15 +34,43 @@ $("view").onchange = e => { view = e.target.value; document.body.dataset.view = 
 const stage = { canvas: $("stage"), ctx: $("stage").getContext("2d") };
 const full = () => (document.fullscreenElement ? document.exitFullscreen() : $("game").requestFullscreen?.());
 const chat = () => $("chat").setAttribute("aria-pressed", String(!document.body.classList.toggle("nochat")));
-// the building preview (milestone 1 of the redesign): ?floors=1,3 means one basement and three floors above ground
+// the building view (redesign milestones 1-2): ?floors=1,3 means one basement and three floors above ground, unless the
+// user has set up and saved their own building. Simulated staff walk it until real agents move in (milestone 6)
 const [under, above] = (params.get("floors") ?? "1,3").split(",").map(n => Math.max(0, Math.min(12, Math.floor(Number(n)) || 0)));
-const building = generate({ name: "Agentarium HQ", floors: defaultFloors(under, Math.max(1, above)) });
-const section = createSectionView($("iso")), furniture = new Map(building.floors.map(f => [f.id, furnish(f)]));
-$("floor").replaceChildren(el("option", "", "whole building"), ...[...building.floors].reverse().map(f => { const o = el("option", "", `${floorLabel(f)} · ${f.name}`); o.value = f.id; return o; }));
-$("floor").firstChild.value = "";
-$("floor").value = building.floors.find(f => f.id === params.get("floor"))?.id ?? "";
+// the write key from the address bar (ADR 0005): kept in memory only, and taken out of the address so it is not shared by accident
+const token = location.hash.match(/[#&]t=([\w-]+)/)?.[1] ?? null;
+if (token) history.replaceState(null, "", location.pathname + location.search);
+const section = createSectionView($("iso"));
+let building, furniture, staff, saved_ = null, lastStep = 0;
+function loadBuilding(config) {
+  building = generate(config ?? { name: "Agentarium HQ", floors: defaultFloors(under, Math.max(1, above)) });
+  saved_ = config; // only once it built
+  furniture = new Map(building.floors.map(f => [f.id, furnish(f)]));
+  staff = createStaff(building, furniture, Math.min(40, building.floors.length * 4));
+  const keep = $("floor").value || params.get("floor");
+  $("floor").replaceChildren(el("option", "", "whole building"), ...[...building.floors].reverse().map(f => { const o = el("option", "", `${floorLabel(f)} · ${f.name}`); o.value = f.id; return o; }));
+  $("floor").firstChild.value = "";
+  $("floor").value = building.floors.find(f => f.id === keep)?.id ?? "";
+  $("edit").textContent = config ? "edit building" : "set up building";
+}
+const peopleNow = () => staff.people.map((p, i) => { const pos = position(staff.crowd.walkers.get(p.id)); return pos && { ...pos, id: p.id, label: `staff ${i + 1}`, kind: p.kind, simulated: true, color: p.color }; }).filter(Boolean);
+async function saveBuilding(config) {
+  if (!demo) {
+    if (!token) return "To save, open the address /agentarium printed (it carries the key that lets this page save).";
+    const r = await fetch("api/building", { method: "PUT", headers: { "content-type": "application/json", "x-agentarium-token": token }, body: JSON.stringify(config) }).catch(() => null);
+    if (!r) return "The viewer is not running. Run /agentarium again.";
+    if (!r.ok) { const j = await r.json().catch(() => ({})); return (j.errors ?? [j.error ?? `error ${r.status}`]).join("; "); }
+  }
+  loadBuilding(config); // in the demo the change lives in this tab only
+  return null;
+}
+loadBuilding(null);
+$("edit").onclick = () => openSetup({ config: saved_, building, people: peopleNow(), save: saveBuilding });
+// ?setup opens the wizard (or the editor, once a building is saved) right away
+(demo || params.has("floors") ? Promise.resolve() : fetch("api/building").then(r => (r.ok ? r.json() : null)).then(c => c && loadBuilding(c)).catch(() => {}))
+  .then(() => params.has("setup") && $("edit").click());
 $("full").onclick = full; $("chat").onclick = chat;
-addEventListener("keydown", e => { if (e.target.tagName === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === "f") full(); if (e.key === "c") chat(); });
+addEventListener("keydown", e => { if (["SELECT", "INPUT", "TEXTAREA"].includes(e.target.tagName) || e.target.closest?.("dialog") || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === "f") full(); if (e.key === "c") chat(); });
 
 function viewFor(tank) {
   let v = views.get(tank.session);
@@ -203,10 +234,14 @@ function drawMessages() {
 }
 
 function render(now) {
+  requestAnimationFrame(render); // first, so one bad frame does not stop the page
   frame++;
   const wall = Date.now(), floors = [...world.tanks.keys()];
-  if (view === "building") section.draw(building, furniture, $("floor").value);
-  else if (view === "classic") floors.forEach((session, i) => drawTank(world.tanks.get(session), i, floors, now, wall));
+  if (view !== "building") lastStep = 0;
+  if (view === "building") {
+    tickStaff(staff, Math.min(100, now - (lastStep || now))); lastStep = now;
+    section.draw(building, furniture, $("floor").value, peopleNow(), now);
+  } else if (view === "classic") floors.forEach((session, i) => drawTank(world.tanks.get(session), i, floors, now, wall));
   else {
     drawOffice(stage, world, now, wall);
     const label = [...world.tanks.values()].map(t => `${t.project}: ` + [...t.bots.values()].map(b => `${b.name} ${b.state}`).join(", ")).join("; ") || "an empty office";
@@ -217,7 +252,6 @@ function render(now) {
   $("count").textContent = `${floors.length} team${floors.length === 1 ? "" : "s"} · ${agents} agent${agents === 1 ? "" : "s"}`;
   $("empty").hidden = floors.length > 0;
   drawMessages();
-  requestAnimationFrame(render);
 }
 
 function runDemo() {

@@ -29,7 +29,7 @@ Read first: [ASSESSMENT.md](ASSESSMENT.md), [ADRs](../adr/README.md), [style gui
   layout of the owner's reference (ADR 0009); floor selector that zooms in, drag to pan, wheel to zoom, `?floors=b,a`.
 - Exit: tests for connectivity, access and furniture pass; the preview renders every floor.
 
-### M2 Building, navigation and persistence
+### M2 Building, navigation and persistence (done in 0.7.0)
 - Tile navigation: A* over `passable()` with furniture blocking; region graph for floor changes (walk to
   the core, ride the lift or take the stairs, walk on). Characters never teleport.
 - Local movement: one person per tile reservation and side-stepping, so people do not stack.
@@ -38,6 +38,9 @@ Read first: [ASSESSMENT.md](ASSESSMENT.md), [ADRs](../adr/README.md), [style gui
 - Setup wizard (identity, size, floors and templates, lifts and stairs, departments, review, generate).
 - Saving through the local API (ADR 0005); the Pages demo keeps a built-in building.
 - Exit: tests for paths across floors, blocked doors, invalid targets, safe removal; save survives a restart.
+- As built: the wizard is four steps (building, floors, rooms, review); stairs and the lift are fixed by the
+  layout (one core per floor plus emergency stairs), and departments are set per room. Rooms are reordered
+  and sized by share, not dragged on the drawing. People are drawn over furniture until the sprite layer (M3/M4).
 
 ### M3 Sprite and asset pipeline
 - Palette file, `tools/sprites.mjs` (checks from SPRITE_GUIDELINES.md, atlas + JSON), atlas loader and

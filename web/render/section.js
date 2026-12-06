@@ -27,7 +27,7 @@ const shade = (h, k) => "#" + [1, 3, 5].map(i => Math.min(255, Math.round(parseI
 
 export function createSectionView(canvas) {
   const ctx = canvas.getContext("2d"), off = document.createElement("canvas"), g = off.getContext("2d");
-  let baked = "", last = "", labels = [], floorsY = new Map();
+  let baked = null, last = "", labels = [], floorsY = new Map(), floorBase = new Map();
   const view = { scale: 1, x: 0, y: 0 };
   let base = 0, H = 0; // the floor being drawn: screen y of its front edge, its depth in tiles
   const ox = MARGIN + END;
@@ -169,11 +169,11 @@ export function createSectionView(canvas) {
     rooms.forEach((r, i) => { const [lx, ly] = P(r.x + r.w / 2, H, WALL - 2); labels.push({ kind: "room", x: lx, y: ly, w: r.w * TX - 4, text: r.name.toUpperCase(), tag: `${floorLabel(f)}-${String(i + 1).padStart(2, "0")}`, restricted: r.restricted }); });
     const [sx, sy] = P(0, 0, -SLAB / 2);
     labels.push({ kind: "floor", x: sx + 6, y: sy, text: `${f.name.toUpperCase()}${basement && rooms.some(r => r.restricted) ? " (RESTRICTED)" : ""}`, tag: floorLabel(f), level: f.level });
-    floorsY.set(f.id, [top, base + SLAB]);
+    floorsY.set(f.id, [top, base + SLAB]); floorBase.set(f.id, [base, H]);
   }
 
   function bake(b) {
-    labels = []; floorsY = new Map();
+    labels = []; floorsY = new Map(); floorBase = new Map();
     const order = [...b.floors].sort((a, c) => c.level - a.level);
     const W = Math.max(...b.floors.map(f => f.width)), depth = Math.max(...b.floors.map(f => f.height));
     off.width = ox + W * TX + depth * SK + END + MARGIN;
@@ -219,16 +219,30 @@ export function createSectionView(canvas) {
 
   return {
     // building data, furniture per floor (Map floor id -> items), and the floor to focus ("" for the whole building)
-    draw(building, items, focus) {
+    // people: [{ floor, x, y, climb?, color, moving, simulated? }] in tiles (x, y may be between tiles while walking)
+    draw(building, items, focus, people = [], now = 0) {
       const dpr = window.devicePixelRatio || 1, CW = Math.round(canvas.clientWidth * dpr), CH = Math.round(canvas.clientHeight * dpr);
       if (canvas.width !== CW || canvas.height !== CH) { canvas.width = CW; canvas.height = CH; last = ""; }
-      const key = `${building.id}|${building.floors.map(f => `${f.id}:${f.width}x${f.height}`).join(",")}`;
-      if (key !== baked) { baked = key; bake({ ...building, items }); last = ""; }
+      if (building !== baked) { baked = building; bake({ ...building, items }); last = ""; } // a new building object = an edit
       const want = `${CW}x${CH}|${focus}`;
       if (want !== last) { fit(CW, CH, focus); last = want; }
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
       ctx.fillStyle = "#0a0d12"; ctx.fillRect(0, 0, CW, CH);
       ctx.drawImage(off, view.x, view.y, off.width * view.scale, off.height * view.scale);
+      // people, front rows last so they overlap the ones behind. shortcut: drawn over furniture, no occlusion until the sprite layer (M3/M4)
+      const sc = view.scale;
+      for (const p of [...people].sort((a, b) => a.y - b.y)) {
+        const fb = floorBase.get(p.floor);
+        if (!fb) continue;
+        const [b0, Hf] = fb, d = Hf - 1 - p.y + 0.5, bob = p.moving ? Math.abs(Math.sin(now / 90 + p.x)) * 1.2 : 0;
+        const x = view.x + (ox + (p.x + 0.5) * TX + d * SK) * sc, y = view.y + (b0 - d * TD - (p.climb ?? 0) * 18 - bob) * sc;
+        ctx.globalAlpha = p.simulated ? 0.85 : 1;
+        ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(x, y, 4 * sc, 1.6 * sc, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#2b2f3a"; ctx.fillRect(x - 2.5 * sc, y - 7 * sc, 2 * sc, 7 * sc); ctx.fillRect(x + 0.5 * sc, y - 7 * sc, 2 * sc, 7 * sc); // legs
+        ctx.fillStyle = p.color; ctx.fillRect(x - 3.5 * sc, y - 16 * sc, 7 * sc, 10 * sc); // body
+        ctx.fillStyle = "#f0c8a0"; ctx.fillRect(x - 2.5 * sc, y - 22 * sc, 5 * sc, 6 * sc); // head
+        ctx.globalAlpha = 1;
+      }
       const s = view.scale, fs = Math.max(8, Math.min(13, 4.2 * s)) * dpr;
       ctx.textBaseline = "middle";
       for (const l of labels) {

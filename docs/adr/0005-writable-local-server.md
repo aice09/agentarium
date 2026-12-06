@@ -10,8 +10,12 @@ protection would let a web page change settings or plant a key.
 ## Decision
 - `bin/agentarium` creates a random token at start and prints the page address with it
   (`http://127.0.0.1:4747/#t=...`). The page keeps it in memory (not `localStorage`).
-- Every write is `POST` with JSON, must carry the token in a header, and must come with
-  `Origin: http://127.0.0.1:<port>` (or `localhost`). Anything else gets 403. The existing Host check stays.
+- Every write (`PUT` with an `application/json` body, or `DELETE`) must carry the token in the
+  `x-agentarium-token` header and must come with `Origin: http://127.0.0.1:<port>` (or `localhost`).
+  Anything else gets 403. The existing Host check stays. The token is new on every launch and is also
+  kept in `~/.claude/agentarium/token` (600) so a second `agentarium` call can print the same address.
+- The server checks every saved building itself (`cleanConfig`, then `generate` + `validate`) and
+  refuses a broken one with 422 and the reasons; the file is written whole or not at all.
 - The user types their own key into the settings panel. It is stored in `~/.claude/agentarium/secrets.json` (file 600, dir 700), or read from
   `GEMINI_API_KEY` if set. It is never sent back: the settings API returns only `"configured": true`
   and the last 4 characters. Never in `localStorage`, never in the log.

@@ -73,7 +73,7 @@ x=0                         cx            cx+8                        W-4   W
 
 Every floor has the core in the middle and the emergency stairs at the right end, so stairs and the
 lift line up. Rooms share each half by their `weight`. This is a starting layout; the editor
-(milestone 2) moves and resizes rooms afterwards.
+changes it afterwards (see below).
 
 ## Checks
 
@@ -84,7 +84,7 @@ lift line up. Rooms share each half by their `weight`. This is a starting layout
 - with every key, every region is reachable from the entrance, across floors.
 
 `reachable(building, fromRegion, role)` floods through doors (respecting access for that role), stairs
-and the lift. `passable(floor, x, y, side, role)` answers one step; navigation (milestone 2) runs A* on it.
+and the lift. `passable(floor, x, y, side, role)` answers one step; navigation runs A* on it (below).
 
 Tests: [`tests/building.test.mjs`](../../tests/building.test.mjs).
 
@@ -95,3 +95,43 @@ Tests: [`tests/building.test.mjs`](../../tests/building.test.mjs).
 - A floor: add an entry to `floors` with a new `level`; stairs and the lift extend to it.
 - A floor template: add an entry to `TEMPLATES` with its room list. A new room `kind` also needs a
   furniture rule in `furnish.js` and a floor finish in `web/render/section.js` (sprites, from milestone 3).
+
+## Walking: navigation and crowds
+
+- `web/world/nav.js`: `prepare(building, furniture)` marks the tiles furniture covers (rugs and stairs stay
+  walkable) and where each floor boards the stairs (the tile in front of their foot) and the lift (the tile in
+  front of its door). `findPath(nav, from, to, role)` is A* over all floors at once: a step costs 1, the
+  stairs 10 per floor, the lift 8 to wait plus 2 per floor. It returns `[{ floor, x, y, via? }]` or `null`
+  (locked door for this role, furniture or a wall in the way, not a floor tile). `spotIn(nav, roomId, seed)`
+  picks a free tile in a room.
+- `web/world/crowd.js`: each walker holds the tile it stands on and the one it steps into, so nobody shares a
+  tile. A blocked walker waits 0.9 s, then plans around the blocker; in a one-tile doorway one of the two
+  steps aside. Stairs take 2.2 s a floor and the lift 2.6 s; nobody teleports. `step(crowd, ms)` is driven by
+  the page or a test; `position(walker)` says where to draw them (`null` while inside the lift).
+- `web/world/staff.js`: simulated staff (ADR 0008, marked `simulated`) wander between rooms so the movement
+  can be seen before real agents move in (milestone 6).
+
+Tests: [`tests/nav.test.mjs`](../../tests/nav.test.mjs), [`tests/crowd.test.mjs`](../../tests/crowd.test.mjs),
+[`tests/staff.test.mjs`](../../tests/staff.test.mjs).
+
+## Setting up and editing the building
+
+`set up building` (or `edit building` once one is saved) in the building view, or `?setup` in the address,
+opens one dialog in four steps:
+
+1. **Building**: name and description.
+2. **Floors**: how many basements (0 to 5) and floors above ground (1 to 12), then per floor a name, a
+   template and a size (small, medium, large). Floors are added and removed at the top and the bottom;
+   the arrows swap a floor with its neighbour, contents included.
+3. **Rooms**: per floor, each room's name, department, kind, size (1 to 5, its share of the row) and
+   whether it is locked to roles with a key; add, remove, reorder, or reset to the template.
+4. **Review**: the same checks the server runs (`cleanConfig`, `generate`, `validate`) with readable
+   reasons. `displaced(before, after, people)` lists everyone standing in a floor or room the change
+   removes; applying it needs a tick on "I understand".
+
+Saving goes through the local API (ADR 0005): `PUT /api/building` with the page's per-launch key and its
+own Origin. The server cleans and checks the building again and writes `~/.claude/agentarium/building.json`
+(mode 600) whole or not at all; `GET` reads it back, `DELETE` returns to the default. On the GitHub Pages demo
+a change stays in that browser tab.
+
+Not in this version: dragging rooms on the drawing, free room widths in tiles, more than one lift.
