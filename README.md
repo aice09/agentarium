@@ -161,6 +161,9 @@ To wipe it: `rm -r ~/.claude/agentarium`.
   session). The choice is remembered; `?view=classic` sets it from the address.
 - **F** or the `full screen` button fills the screen with the office; **C**
   or the `conversations` button shows or hides the message list.
+- **building (preview)** in the `view` menu is the first step of the redesign: a multi-floor isometric
+  building drawn from a data model, with a floor selector. No people yet. `?floors=2,6` tries two
+  basements and six floors. Plan and decisions: [docs/redesign/PLAN.md](docs/redesign/PLAN.md).
 - `AGENTARIUM_PORT` changes the port (default 4747).
 - Add `?demo` to the address for made-up agents. In the classic view,
   `?demo&spot=couch` (or `coffee`, `snack`, `plant`, `tv`) shows idle bots
