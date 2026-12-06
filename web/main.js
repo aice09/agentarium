@@ -3,6 +3,9 @@ import { createWorld, apply, tick } from "./world.js";
 import { lookFor } from "./look.js";
 import { use, makeSprite, moveSprite, drawBot, drawParts, drawScene, drawDesk, drawLink, drawBubble, drawLabel, burst, studio, STATION } from "./bot.js";
 import { drawOffice } from "./office.js";
+import { generate, defaultFloors, floorLabel } from "./world/building.js";
+import { furnish } from "./world/furnish.js";
+import { createSectionView } from "./render/section.js";
 import { demoEvents, DEMO_MS } from "./demo.js";
 
 const RATIO = 0.23; // floor height / width
@@ -18,7 +21,7 @@ const CLIMB = 60; // units a bot climbs to be off the floor
 let frame = 0;
 
 // the office is the default; "classic" is the earlier robot side view. the choice is remembered
-const VIEWS = ["office", "classic"];
+const VIEWS = ["office", "classic", "building"];
 const saved = { get: () => { try { return localStorage.getItem("agentarium.view2"); } catch { return null; } }, set: v => { try { localStorage.setItem("agentarium.view2", v); } catch {} } };
 let view = VIEWS.find(v => v === params.get("view")) ?? VIEWS.find(v => v === saved.get()) ?? "office";
 $("view").value = view;
@@ -28,6 +31,13 @@ $("view").onchange = e => { view = e.target.value; document.body.dataset.view = 
 const stage = { canvas: $("stage"), ctx: $("stage").getContext("2d") };
 const full = () => (document.fullscreenElement ? document.exitFullscreen() : $("game").requestFullscreen?.());
 const chat = () => $("chat").setAttribute("aria-pressed", String(!document.body.classList.toggle("nochat")));
+// the building preview (milestone 1 of the redesign): ?floors=1,3 means one basement and three floors above ground
+const [under, above] = (params.get("floors") ?? "1,3").split(",").map(n => Math.max(0, Math.min(12, Math.floor(Number(n)) || 0)));
+const building = generate({ name: "Agentarium HQ", floors: defaultFloors(under, Math.max(1, above)) });
+const section = createSectionView($("iso")), furniture = new Map(building.floors.map(f => [f.id, furnish(f)]));
+$("floor").replaceChildren(el("option", "", "whole building"), ...[...building.floors].reverse().map(f => { const o = el("option", "", `${floorLabel(f)} · ${f.name}`); o.value = f.id; return o; }));
+$("floor").firstChild.value = "";
+$("floor").value = building.floors.find(f => f.id === params.get("floor"))?.id ?? "";
 $("full").onclick = full; $("chat").onclick = chat;
 addEventListener("keydown", e => { if (e.target.tagName === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === "f") full(); if (e.key === "c") chat(); });
 
@@ -195,7 +205,8 @@ function drawMessages() {
 function render(now) {
   frame++;
   const wall = Date.now(), floors = [...world.tanks.keys()];
-  if (view === "classic") floors.forEach((session, i) => drawTank(world.tanks.get(session), i, floors, now, wall));
+  if (view === "building") section.draw(building, furniture, $("floor").value);
+  else if (view === "classic") floors.forEach((session, i) => drawTank(world.tanks.get(session), i, floors, now, wall));
   else {
     drawOffice(stage, world, now, wall);
     const label = [...world.tanks.values()].map(t => `${t.project}: ` + [...t.bots.values()].map(b => `${b.name} ${b.state}`).join(", ")).join("; ") || "an empty office";

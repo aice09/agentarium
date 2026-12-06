@@ -20,7 +20,7 @@ test("the demo script plays through the world model", () => {
 });
 
 test("the page calls nothing outside and never uses innerHTML", () => {
-  for (const f of readdirSync("web")) {
+  for (const f of readdirSync("web", { recursive: true }).filter(f => /\.(js|html|css|json)$/.test(f))) {
     const src = readFileSync(`web/${f}`, "utf8").replaceAll("https://github.com/aice09", "");
     assert.ok(!/https?:\/\//.test(src), `${f} has a URL`);
     assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/.test(src), `${f} builds HTML from strings`);
