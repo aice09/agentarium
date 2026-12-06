@@ -185,11 +185,15 @@ export function cleanConfig(raw) {
     for (const k of ["width", "height"]) if (f[k] != null) { const n = Math.trunc(Number(f[k])); if (Number.isFinite(n)) out[k] = n; }
     if (Array.isArray(f.rooms)) {
       if (f.rooms.length > 30) errors.push(`${id}: at most 30 rooms on a floor`);
-      out.rooms = f.rooms.slice(0, 30).map(r => [text(r[0]) || "Room", text(r[1], 30) || "general", KINDS.includes(r[2]) ? r[2] : "workspace", Math.max(1, Math.min(5, Math.trunc(Number(r[3])) || 1)), r[4] === true]);
+      out.rooms = f.rooms.slice(0, 30).map(r => (Array.isArray(r) ? r : [])).map(r => [text(r[0]) || "Room", text(r[1], 30) || "general", KINDS.includes(r[2]) ? r[2] : "workspace", Math.max(1, Math.min(5, Math.trunc(Number(r[3])) || 1)), r[4] === true]);
       if (!out.rooms.length) errors.push(`${id}: a floor needs at least one room`);
     }
     config.floors.push(out);
   });
+  // floors stack without gaps, above ground from 1 and below from -1
+  for (const f of config.floors) { const below = f.level - Math.sign(f.level); if (below && !ids.has(below < 0 ? `b${-below}` : `l${below}`)) errors.push(`no floor on level ${below}, under ${f.id}`); }
+  // bound the work every search and every frame does: the walkable area of the whole building
+  if (!errors.length) { const area = generate(config).floors.reduce((s, f) => s + f.width * f.height, 0); if (area > MAX_AREA) errors.push(`the building is too big: ${area} tiles, at most ${MAX_AREA}; use fewer or smaller floors`); }
   return errors.length ? { errors } : { config };
 }
 
@@ -205,6 +209,8 @@ export function displaced(before, after, people) {
     return [{ ...p, where: `${floorLabel(f)} ${r.name}`, why: "room removed" }];
   });
 }
+
+export const MAX_AREA = 30000; // about 17 medium floors full of rooms (the most the wizard offers)
 
 export const KINDS = ["workspace", "meeting", "servers", "noc", "lab", "studio", "kitchen", "cafe", "lounge", "reception", "lobby", "library", "garden", "workshop", "storage", "loading", "electrical"];
 

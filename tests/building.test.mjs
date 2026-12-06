@@ -96,10 +96,10 @@ test("the same config always gives the same building", () => {
 });
 
 test("a config from outside is cleaned: unknown keys dropped, sizes bounded, levels checked", () => {
-  const { config } = cleanConfig({ name: "X".repeat(500), evil: 1, floors: [{ level: 2, template: "nope", rooms: [["<b>Lab</b>", "r&d", "rocket", 99, "yes"]] }, { level: -1, template: "infrastructure", width: "70" }] });
+  const { config } = cleanConfig({ name: "X".repeat(500), evil: 1, floors: [{ level: 1, template: "nope", rooms: [["<b>Lab</b>", "r&d", "rocket", 99, "yes"]] }, { level: -1, template: "infrastructure", width: "70" }] });
   assert.equal(config.name.length, 60);
   assert.equal(config.evil, undefined);
-  assert.deepEqual(config.floors[0], { id: "l2", level: 2, name: "Floor 2", template: "office", rooms: [["<b>Lab</b>", "r&d", "workspace", 5, false]] });
+  assert.deepEqual(config.floors[0], { id: "l1", level: 1, name: "Floor 1", template: "office", rooms: [["<b>Lab</b>", "r&d", "workspace", 5, false]] });
   assert.equal(config.floors[1].width, 70);
   assert.deepEqual(validate(generate(config)), []);
   assert.ok(cleanConfig({ floors: [] }).errors);
@@ -119,4 +119,12 @@ test("removing a floor or a room names the people it would displace; renaming th
   const rooms = TEMPLATES[cfg.find(f => f.id === "l2").template].rooms.filter(r => r[0] !== room.name);
   const fewer = generate({ name: "T", floors: cfg.map(f => (f.id === "l2" ? { ...f, rooms } : f)) });
   assert.deepEqual(displaced(before, fewer, people).map(p => [p.id, p.why]), [["a", "room removed"]]);
+});
+
+test("cleanConfig refuses gaps between floors and buildings too big to walk", () => {
+  assert.match(cleanConfig({ floors: [{ level: 1 }, { level: 3 }] }).errors.join(), /no floor on level 2/);
+  assert.match(cleanConfig({ floors: [{ level: -2 }, { level: 1 }] }).errors.join(), /no floor on level -1/);
+  const huge = { floors: Array.from({ length: 20 }, (_, i) => ({ level: i + 1, width: 200, height: 30 })) };
+  assert.match(cleanConfig(huge).errors.join(), /too big/);
+  assert.ok(cleanConfig({ floors: [...defaultFloors(5, 12)] }).config, "the largest building the wizard offers still fits");
 });

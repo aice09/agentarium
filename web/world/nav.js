@@ -46,13 +46,14 @@ function* next(nav, node, role, avoid) {
 
 // A path from one tile to another as a list of { floor, x, y, via? } (via marks a ride or a climb to that tile),
 // or null when there is none for this role: a wall, a locked door, furniture in the way, or a place that is not a floor.
-export function findPath(nav, from, to, role = "", avoid = null) { // avoid: Set of "floor|x,y" to treat as blocked this time
+// limit: nodes to expand before giving up, so one search can never stall a frame
+export function findPath(nav, from, to, role = "", avoid = null, limit = 40000) { // avoid: Set of "floor|x,y" to treat as blocked this time
   if (!free(nav, from.floor, from.x, from.y) || !free(nav, to.floor, to.x, to.y)) return null;
   const key = n => `${n.floor}|${n.x},${n.y}`, goal = key(to);
   const h = n => (n.floor === to.floor ? Math.abs(n.x - to.x) + Math.abs(n.y - to.y) : 0);
   const open = heap(), came = new Map(), best = new Map([[key(from), 0]]);
   open.push({ node: { floor: from.floor, x: from.x, y: from.y }, g: 0, f: h(from) });
-  while (open.size()) {
+  while (open.size() && limit-- > 0) {
     const { node, g } = open.pop(), id = key(node);
     if (id === goal) {
       const out = [node];

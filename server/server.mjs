@@ -1,6 +1,6 @@
 // Local-only viewer server: serves the page, streams the event log over SSE, and keeps the building the user set up.
 import http from "node:http";
-import { readFileSync, statSync, openSync, readSync, closeSync, writeFileSync, renameSync, rmSync, mkdirSync } from "node:fs";
+import { readFileSync, statSync, openSync, readSync, closeSync, writeFileSync, renameSync, rmSync, mkdirSync, chmodSync } from "node:fs";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { cleanConfig, generate, validate } from "../web/world/building.js";
 import { extname, join, normalize, resolve, sep } from "node:path";
@@ -69,9 +69,11 @@ export function start({ port = 4747, dir, webDir, idleMs = 30 * 60 * 1000, repla
   const building = join(dir, "building.json");
   // per-launch write token (ADR 0005); bin/agentarium prints it in the page address, the page keeps it in memory
   const token = randomBytes(18).toString("base64url");
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  writeFileSync(join(dir, "token"), token, { mode: 0o600 });
-  const tokenOk = t => typeof t === "string" && t.length === token.length && timingSafeEqual(Buffer.from(t), Buffer.from(token));
+  // modes on create only apply to new files: tighten ones left behind with looser modes
+  mkdirSync(dir, { recursive: true, mode: 0o700 }); chmodSync(dir, 0o700);
+  writeFileSync(join(dir, "token"), token, { mode: 0o600 }); chmodSync(join(dir, "token"), 0o600);
+  const tokenOk = t => { const a = Buffer.from(String(t ?? "")), b = Buffer.from(token); return a.length === b.length && timingSafeEqual(a, b); }; // bytes, not characters
+  const failed = (res, e) => json(res, 500, { error: `could not save: ${e.code ?? "error"}` });
   const json = (res, status, body) => res.writeHead(status, { "content-type": TYPES[".json"], "cache-control": "no-store", "cross-origin-resource-policy": "same-origin" }).end(JSON.stringify(body));
   function api(req, res, path) {
     if (path !== "/api/building") return json(res, 404, { error: "not found" });
@@ -81,23 +83,26 @@ export function start({ port = 4747, dir, webDir, idleMs = 30 * 60 * 1000, repla
     const port = server.address().port, origin = req.headers.origin;
     if (origin !== `http://127.0.0.1:${port}` && origin !== `http://localhost:${port}`) return json(res, 403, { error: "only this page may change settings" });
     if (!tokenOk(req.headers["x-agentarium-token"])) return json(res, 403, { error: "open the address agentarium printed (it carries the key for saving)" });
-    if (req.method === "DELETE") { rmSync(building, { force: true }); return json(res, 200, { ok: true }); }
+    if (req.method === "DELETE") { try { rmSync(building, { force: true }); } catch (e) { return failed(res, e); } return json(res, 200, { ok: true }); }
     if (req.method !== "PUT") return json(res, 405, { error: "use GET, PUT or DELETE" });
     if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) return json(res, 415, { error: "send JSON" });
-    let body = "", size = 0;
-    req.on("data", d => { size += d.length; if (size > 256 * 1024) { json(res, 413, { error: "too big" }); req.destroy(); } else body += d; });
+    const chunks = []; let size = 0;
+    req.on("error", () => {});
+    req.on("data", d => { size += d.length; if (size > 256 * 1024) { json(res, 413, { error: "too big" }); req.destroy(); } else chunks.push(d); });
     req.on("end", () => {
       if (res.headersSent) return;
       let raw;
-      try { raw = JSON.parse(body); } catch { return json(res, 400, { error: "not JSON" }); }
-      const { config, errors } = cleanConfig(raw);
-      if (errors) return json(res, 422, { errors });
-      const problems = validate(generate(config));
-      if (problems.length) return json(res, 422, { errors: problems });
-      // written whole or not at all, readable by this user only
-      writeFileSync(building + ".tmp", JSON.stringify(config, null, 2), { mode: 0o600 });
-      renameSync(building + ".tmp", building);
-      json(res, 200, { ok: true, config });
+      try { raw = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { return json(res, 400, { error: "not JSON" }); }
+      try {
+        const { config, errors } = cleanConfig(raw);
+        if (errors) return json(res, 422, { errors });
+        const problems = validate(generate(config));
+        if (problems.length) return json(res, 422, { errors: problems });
+        // written whole or not at all, readable by this user only
+        writeFileSync(building + ".tmp", JSON.stringify(config, null, 2), { mode: 0o600 }); chmodSync(building + ".tmp", 0o600);
+        renameSync(building + ".tmp", building);
+        json(res, 200, { ok: true, config });
+      } catch (e) { failed(res, e); }
     });
   }
 

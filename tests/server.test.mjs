@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
+import net from "node:net";
 import { once } from "node:events";
-import { mkdtempSync, writeFileSync, appendFileSync, renameSync, mkdirSync, readFileSync, statSync, existsSync } from "node:fs";
+import { mkdtempSync, writeFileSync, appendFileSync, renameSync, mkdirSync, readFileSync, statSync, existsSync, chmodSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { start } from "../server/server.mjs";
@@ -109,4 +110,30 @@ test("the building is saved only by this page, checked first, and kept for the n
   assert.equal((await get(again.address().port, "/api/building")).status, 404);
   again.close(); again.closeAllConnections();
   assert.equal(readFileSync(join(dir, "secret.txt"), "utf8"), "TOP");
+});
+
+test("bad saves never stop the server: null rooms, a non-ASCII key, an unwritable folder", async () => {
+  const { server, dir, port } = await setup();
+  const me = { origin: `http://127.0.0.1:${port}`, "content-type": "application/json", "x-agentarium-token": readFileSync(join(dir, "token"), "utf8") };
+  assert.equal((await get(port, "/api/building", me, "PUT", JSON.stringify({ floors: [{ level: 1, rooms: [null, 5, "x"] }] }))).status, 422);
+  // a raw latin-1 byte in the header: same length in characters, longer in bytes
+  const odd = await new Promise((res, rej) => {
+    const s = net.connect(port, "127.0.0.1", () => s.end(Buffer.concat([Buffer.from(`DELETE /api/building HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nOrigin: http://127.0.0.1:${port}\r\nx-agentarium-token: `), Buffer.alloc(me["x-agentarium-token"].length, 0xe9), Buffer.from("\r\nConnection: close\r\n\r\n")])));
+    let out = ""; s.on("data", d => (out += d)); s.on("end", () => res(out)); s.on("error", rej);
+  });
+  assert.match(odd, /^HTTP\/1.1 403/);
+  chmodSync(dir, 0o500);
+  try { assert.equal((await get(port, "/api/building", me, "PUT", JSON.stringify({ floors: [{ level: 1 }] }))).status, 500); }
+  finally { chmodSync(dir, 0o700); }
+  assert.equal((await get(port, "/health")).status, 200, "still running");
+  server.close(); server.closeAllConnections();
+});
+
+test("a folder and key file left readable by others are made private at start", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ag-perm-"));
+  chmodSync(dir, 0o755); writeFileSync(join(dir, "token"), "old", { mode: 0o644 });
+  const s = await start({ port: 0, dir, webDir: dir });
+  assert.equal(statSync(dir).mode & 0o777, 0o700);
+  assert.equal(statSync(join(dir, "token")).mode & 0o777, 0o600);
+  s.close(); s.closeAllConnections();
 });

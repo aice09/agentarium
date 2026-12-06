@@ -67,3 +67,10 @@ test("every room of the default building can be reached from the lobby by someon
     assert.ok(findPath(nav, room("l1:main-lobby"), spot, "maintenance security"), `${r.id} on ${id} unreachable`);
   }
 });
+
+test("a search gives up after a bounded amount of work", () => {
+  const b = generate({ name: "T", floors: defaultFloors(1, 3) }), nav = prepare(b, new Map(b.floors.map(f => [f.id, furnish(f)])));
+  const a = spotIn(nav, "b1:data-center"), z = spotIn(nav, "l3:rooftop-garden");
+  assert.ok(findPath(nav, a, z, "maintenance"));
+  assert.equal(findPath(nav, a, z, "maintenance", null, 50), null);
+});

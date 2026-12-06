@@ -43,8 +43,8 @@ if (token) history.replaceState(null, "", location.pathname + location.search);
 const section = createSectionView($("iso"));
 let building, furniture, staff, saved_ = null, lastStep = 0;
 function loadBuilding(config) {
-  saved_ = config;
   building = generate(config ?? { name: "Agentarium HQ", floors: defaultFloors(under, Math.max(1, above)) });
+  saved_ = config; // only once it built
   furniture = new Map(building.floors.map(f => [f.id, furnish(f)]));
   staff = createStaff(building, furniture, Math.min(40, building.floors.length * 4));
   const keep = $("floor").value || params.get("floor");
@@ -70,7 +70,7 @@ $("edit").onclick = () => openSetup({ config: saved_, building, people: peopleNo
 (demo || params.has("floors") ? Promise.resolve() : fetch("api/building").then(r => (r.ok ? r.json() : null)).then(c => c && loadBuilding(c)).catch(() => {}))
   .then(() => params.has("setup") && $("edit").click());
 $("full").onclick = full; $("chat").onclick = chat;
-addEventListener("keydown", e => { if (e.target.tagName === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === "f") full(); if (e.key === "c") chat(); });
+addEventListener("keydown", e => { if (["SELECT", "INPUT", "TEXTAREA"].includes(e.target.tagName) || e.target.closest?.("dialog") || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === "f") full(); if (e.key === "c") chat(); });
 
 function viewFor(tank) {
   let v = views.get(tank.session);
@@ -234,6 +234,7 @@ function drawMessages() {
 }
 
 function render(now) {
+  requestAnimationFrame(render); // first, so one bad frame does not stop the page
   frame++;
   const wall = Date.now(), floors = [...world.tanks.keys()];
   if (view !== "building") lastStep = 0;
@@ -251,7 +252,6 @@ function render(now) {
   $("count").textContent = `${floors.length} team${floors.length === 1 ? "" : "s"} · ${agents} agent${agents === 1 ? "" : "s"}`;
   $("empty").hidden = floors.length > 0;
   drawMessages();
-  requestAnimationFrame(render);
 }
 
 function runDemo() {

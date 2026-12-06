@@ -18,7 +18,7 @@ const id = level => (level < 0 ? `b${-level}` : `l${level}`);
 export function openSetup(opts) {
   const draft = structuredClone(opts.config ?? { name: "Agentarium HQ", description: "", floors: [{ level: -1, template: "infrastructure" }, { level: 1, template: "collaboration" }, { level: 2, template: "engineering" }, { level: 3, template: "research" }] });
   for (const f of draft.floors) { f.name ??= TEMPLATES[f.template]?.name ?? `Floor ${f.level}`; f.size ??= "medium"; }
-  let step = opts.config ? 1 : 0, roomsOf = draft.floors.find(f => f.level > 0)?.level ?? draft.floors[0].level, ack = false;
+  let step = opts.config ? 1 : 0, roomsOf = draft.floors.find(f => f.level > 0)?.level ?? draft.floors[0].level, ack = false, ackFor = "";
   const body = h("div", { className: "body" }), nav = h("nav", { className: "steps" }), err = h("p", { className: "err", role: "alert" });
   const back = h("button", { type: "button", textContent: "back", onclick: () => go(step - 1) });
   const next = h("button", { type: "button", className: "primary", onclick: () => (step < 3 ? go(step + 1) : save()) });
@@ -97,6 +97,8 @@ export function openSetup(opts) {
       if (r.errors) return [h("p", { textContent: "This building cannot be built yet:" }), h("ul", { className: "errs" }, r.errors.map(e => h("li", { textContent: e })))];
       const out = [h("p", { textContent: `${r.config.name}: ${r.b.floors.length} floors, ${r.b.floors.reduce((s, f) => s + f.regions.filter(x => !["corridor", "core", "exit"].includes(x.kind)).length, 0)} rooms. Every room can be reached from the street.` }),
         h("ul", {}, [...r.b.floors].sort((a, b) => b.level - a.level).map(f => h("li", { textContent: `${floorLabel(f)} ${f.name}: ${f.regions.filter(x => !["corridor", "core", "exit"].includes(x.kind)).map(x => x.name).join(", ")} (${f.width}×${f.height})` })))];
+      const sig = r.moved.map(p => `${p.id}:${p.why}`).join(); // a different list needs a new tick
+      if (sig !== ackFor) { ack = false; ackFor = sig; }
       if (r.moved.length) out.push(h("div", { className: "warn" },
         h("p", { textContent: `This change displaces ${r.moved.length} ${r.moved.length === 1 ? "person" : "people"}. They will be moved to a room that is left:` }),
         h("ul", {}, r.moved.map(p => h("li", { textContent: `${p.label}${p.kind === "simulated" ? " (simulated)" : ""}: ${p.where}, ${p.why}` }))),
