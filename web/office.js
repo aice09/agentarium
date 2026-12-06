@@ -1,37 +1,55 @@
-// The office view: each session is one floor of a startup office seen from above at an angle.
-// Agents are small pixel people. They walk along the aisles at a steady pace and stop exactly
-// where they are going, so nothing sways or jitters.
+// The office view: one open-plan startup office that fills the page. Every session is a team with its own
+// group of desks; teams on the same project sit next to each other. Agents are small pixel people who walk
+// along the aisles at a steady pace and stop exactly where they are going, so nothing sways or jitters.
 import { lookFor, hash } from "./look.js";
 
-const RW = 320, RH = 168;                 // the room in logical pixels
-const AISLES = [40, 76, 117, 158];        // walkways (y), one under each row of seats and one along the back wall
-const ROWS = [42, 83, 124], COLS = [90, 128, 166, 204, 242]; // desk grid, top-left of each desk
+const X0 = 88, Y0 = 40, POD_W = 166, POD_H = 100, SEATS = 8; // team areas start right of the lounge, under the back wall
 const SPOT = {
-  lift: { x: 298, y: 40 }, ladder: { x: 272, y: 40 }, rack: { x: 300, y: 124 },
   coffee: { x: 30, y: 128 }, snack: { x: 47, y: 128 }, water: { x: 66, y: 126 }, plant: { x: 60, y: 46 },
   couch: { x: 19, y: 75 }, tv: { x: 33, y: 75 },
 };
-const PET_STOPS = [{ x: 78, y: 60 }, { x: 150, y: 76 }, { x: 230, y: 117 }, { x: 60, y: 96 }, { x: 110, y: 158 }, { x: 276, y: 76 }, { x: 40, y: 92 }, { x: 200, y: 40 }, { x: 70, y: 150 }];
-const MAILMAN = { color: "#3f6fd8", skin: "#e8b48a", hair: "#2a2320", style: 5, speed: 1.2 };
+const MAILMAN = { color: "#3f6fd8", skin: "#e8b48a", hair: "#2a2320", style: 5, cap: "#2c55b8" };
+const TECH = { color: "#d97f30", skin: "#c98d62", hair: "#2a2320", style: 5, cap: "#f2c14e" };
+const KIT = { laptop: "#aab4c4", desktop: "#3b4456", dual: "#3b4456", scanner: "#ff6b6b", globe: "#3b82f6", whiteboard: "#e8eef5", notebook: "#ffd166", bigscreen: "#5ec8c0" };
 const PANTS = "#2d3447", OUTLINE = "#1b2030";
 
-let ctx, U, K;
+let ctx, U, K, L;
 const px = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x * U), Math.round(y * U), Math.max(1, Math.round(w * U)), Math.max(1, Math.round(h * U))); };
-const seatOf = i => { const dx = COLS[i % 5], dy = ROWS[Math.floor(i / 5) % 3]; return { dx, dy, x: dx + 13, y: dy + 30 }; };
-const zone = p => (p.x <= 80 ? "L" : p.x >= 284 ? "R" : "G");
-const aisle = y => AISLES.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a));
+const near = (list, v) => list.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
 
-// walk along the aisles and the two corridors (x=78 by the lounge, x=290 by the elevator), never through desks
-export function path(p, q) {
-  const zp = zone(p), zq = zone(q), a = zp === "G" ? aisle(p.y) : p.y, b = zq === "G" ? aisle(q.y) : q.y, pts = [];
-  if (zp === "G") pts.push({ x: p.x, y: a });
-  if (zp === "L" && zq === "L") pts.push({ x: 74, y: p.y }, { x: 74, y: q.y });
-  else if (!(zp === zq && a === b) && !(zp === "R" && zq === "R")) { const c = zp === "R" || zq === "R" ? 290 : 78; pts.push({ x: c, y: a }, { x: c, y: b }); }
-  if (zq === "G") pts.push({ x: q.x, y: b });
-  pts.push({ x: q.x, y: q.y });
-  return pts;
+// Where everything is for a given list of teams ({ session, project }) and screen shape. Pure, so it is tested without a page.
+export function plan(tanks, aspect = 16 / 9) {
+  const projects = [...new Set(tanks.map(t => t.project))], order = projects.flatMap(p => tanks.filter(t => t.project === p));
+  let cols = 1, rows = 2, best = 0;
+  for (let c = 1; c <= Math.max(1, order.length); c++) {
+    const r = Math.max(2, Math.ceil(order.length / c)), u = Math.min(aspect / (X0 + c * POD_W + 104), 1 / (Y0 + r * POD_H + 8));
+    if (u > best) { best = u; cols = c; rows = r; }
+  }
+  const RX = X0 + cols * POD_W, pods = new Map();
+  order.forEach((t, i) => pods.set(t.session, { x: X0 + (i % cols) * POD_W, y: Y0 + Math.floor(i / cols) * POD_H, nth: order.slice(0, i).filter(o => o.project === t.project).length + 1, of: order.filter(o => o.project === t.project).length }));
+  return {
+    WW: RX + 104, WH: Y0 + rows * POD_H + 8, RX, pods,
+    X: Array.from({ length: cols + 1 }, (_, c) => (c ? X0 - 7 + c * POD_W : 78)), // corridors between the team areas
+    A: [40, ...Array.from({ length: rows }, (_, r) => [Y0 + r * POD_H + 48, Y0 + r * POD_H + 89]).flat()], // aisles under each row of seats
+    spot: { ...SPOT, lift: { x: RX - 20, y: 40 }, board: { x: RX - 56, y: 40 } },
+    consoles: [0, 1, 2].map(k => seatAt(RX + 12 + k * 29, 92)),             // the server room's own desks
+    meet: [0, 1, 2].map(k => [{ x: RX + 38 + k * 16, y: 182 }, { x: RX + 38 + k * 16, y: 210 }]), // pairs across the meeting table
+  };
 }
+function seatAt(dx, dy) { return { dx, dy, x: dx + 13, y: dy + 30 }; }
+const seatOf = (pod, i) => seatAt(pod.x + 6 + (i % 4) * 38, pod.y + 14 + Math.floor(i / 4) * 41);
 
+// walk along the aisles and corridors, never through desks. the lounge (left) and the rooms (right) are entered from their corridor
+export function path(p, q, l = L) {
+  const gate = s => (s.x <= 80 ? { x: l.X[0], y: s.y, v: 1 } : s.x > l.RX ? { x: l.X.at(-1), y: s.y, v: 1 } : { x: s.x, y: near(l.A, s.y), v: 0 });
+  const a = gate(p), b = gate(q), pts = [a];
+  if (a.v && b.v) { if (a.x !== b.x) { const y = near(l.A, b.y); pts.push({ x: a.x, y }, { x: b.x, y }); } }
+  else if (a.v) pts.push({ x: a.x, y: b.y });
+  else if (b.v) pts.push({ x: b.x, y: a.y });
+  else if (a.y !== b.y) { const c = near(l.X, (a.x + b.x) / 2); pts.push({ x: c, y: a.y }, { x: c, y: b.y }); }
+  pts.push(b, q);
+  return pts.map(({ x, y }) => ({ x, y }));
+}
 function walk(sp, speed) {
   const to = sp.path[0];
   if (!to) return false;
@@ -45,16 +63,19 @@ function walk(sp, speed) {
 function head(sp, key, to, wall, wait = 700) {
   if (sp.want !== key) { sp.want = key; sp.wantAt = wall; }
   if (sp.going === key || wall - sp.wantAt < wait) return;
-  sp.going = key; sp.path = path(sp, to); sp.at = null;
+  sp.going = key; sp.path = path(sp, to); sp.at = null; sp.since = 0;
 }
+
 
 // ---- drawing ----------------------------------------------------------------------------------
 
-function room(now, title, state) {
+// M, T and B (sides, top, bottom): how far the wall and floor run past the room, so the office fills the whole screen
+function room(now, state, M, T, B) {
+  const { WW, WH, RX } = L;
   // back wall with windows on a city at dusk
-  px(0, 0, RW, 36, "#3b4763"); px(0, 34, RW, 2, "#2a3349");
-  for (let i = 0; i < 4; i++) {
-    const wx = 86 + i * 42;
+  px(-M, -T, WW + 2 * M, 36 + T, "#3b4763"); px(-M, 34, WW + 2 * M, 2, "#2a3349");
+  for (let wx = 86; wx + 36 < RX - 112; wx += 42) {
+    const i = (wx - 86) / 42;
     px(wx, 5, 36, 25, "#232b3d"); px(wx + 1, 6, 34, 23, "#f2a65a"); px(wx + 1, 6, 34, 9, "#5a6fb0"); px(wx + 1, 14, 34, 5, "#d98a6a");
     for (let b = 0; b < 6; b++) { const h = 6 + (hash(`${i}${b}`) % 11); px(wx + 2 + b * 5.5, 29 - h, 4.5, h, "#27304a"); if ((b + i) % 2) px(wx + 3 + b * 5.5, 31 - h, 1, 1, "#ffd166"); }
     px(wx + 17.5, 6, 1, 23, "#232b3d");
@@ -66,39 +87,45 @@ function room(now, title, state) {
   else px(15, 10, 28, 16, "#11161d");
   // bookshelf
   px(50, 12, 12, 22, "#8b6b4a"); for (let r = 0; r < 3; r++) for (let b = 0; b < 4; b++) px(51 + b * 2.6, 14 + r * 7, 2, 5, ["#ef6f6c", "#7aa2f7", "#3ddc97", "#ffd166", "#b388ff"][(r * 3 + b) % 5]);
-  // whiteboard with sticky notes
-  px(252, 8, 14, 20, "#e8eef5"); px(252, 8, 14, 1, "#9aa5b1"); ["#ffd166", "#ff9eb5", "#8be9fd", "#3ddc97"].forEach((c, i) => px(254 + (i % 2) * 6, 11 + Math.floor(i / 2) * 8, 4, 4, c));
-  // ladder to the other floors
-  px(268, 0, 1, 37, "#b98a5a"); px(275, 0, 1, 37, "#b98a5a"); for (let y = 3; y < 36; y += 4) px(268, y, 8, 1, "#b98a5a");
-  // elevator
-  px(284, 4, 28, 32, "#7c8799"); px(287, 8, 22, 28, state.lift ? "#11161d" : "#aab4c4");
-  if (state.lift) { px(287, 8, 4, 28, "#aab4c4"); px(305, 8, 4, 28, "#aab4c4"); } else px(297.5, 8, 1, 28, "#7c8799");
-  px(294, 5, 8, 2, state.lift ? "#3ddc97" : "#ffd166");
+  // status screen: how many agents are working (green), waiting for you (yellow) and idle (grey), right now
+  px(RX - 108, 7, 26, 20, "#1b2030"); px(RX - 107, 8, 24, 18, "#0f2036");
+  [["#3ddc97", state.n.working], ["#ffd166", state.n.waiting], ["#7c8799", state.n.idle]].forEach(([c, n], i) => { const h = Math.min(15, n * 2.5); px(RX - 104 + i * 7, 25 - h, 5, Math.max(0.5, h), c); });
+  // whiteboard: one sticky note per task somebody wrote up
+  px(RX - 76, 6, 38, 24, "#9aa5b1"); px(RX - 75, 7, 36, 22, "#f4f6fb"); px(RX - 72, 10, 12, 1, "#ef6f6c"); px(RX - 72, 13, 8, 1, "#3b82f6");
+  for (let i = 0; i < Math.min(8, state.notes); i++) px(RX - 73 + (i % 4) * 8.5, 16 + Math.floor(i / 4) * 6, 5, 4, ["#ffd166", "#ff9eb5", "#8be9fd", "#3ddc97"][i % 4]);
+  // elevator: the way in and out
+  px(RX - 34, 4, 28, 32, "#7c8799"); px(RX - 31, 8, 22, 28, state.lift ? "#11161d" : "#aab4c4");
+  if (state.lift) { px(RX - 31, 8, 4, 28, "#aab4c4"); px(RX - 13, 8, 4, 28, "#aab4c4"); } else px(RX - 20.5, 8, 1, 28, "#7c8799");
+  px(RX - 24, 5, 8, 2, state.lift ? "#3ddc97" : "#ffd166");
   // floor
-  px(0, 36, RW, RH - 36, "#d7b98e");
-  for (let y = 36; y < RH; y += 12) px(0, y, RW, 0.5, "#c9aa7d");
-  for (let x = 0; x < RW; x += 24) for (let y = 36; y < RH; y += 24) px(x + (y % 48 ? 12 : 0), y, 0.5, 12, "#c9aa7d");
+  px(-M, 36, WW + 2 * M, WH - 36 + B, "#d7b98e");
+  for (let y = 36; y < WH + B; y += 12) px(-M, y, WW + 2 * M, 0.5, "#c9aa7d");
+  for (let x = -Math.ceil(M / 24) * 24; x < WW + M; x += 24) for (let y = 36; y < WH + B; y += 24) px(x + (y % 48 ? 12 : 0), y, 0.5, 12, "#c9aa7d");
   // lounge: rug, couch facing the tv, coffee table
   px(6, 44, 62, 50, "#9c4a44"); px(8, 46, 58, 46, "#b85c50"); px(10, 48, 54, 42, "#a8524a");
   px(18, 50, 24, 8, "#8b6b4a"); px(19, 51, 22, 6, "#a67c52"); px(27, 52, 5, 3, "#e8eef5");
   px(9, 62, 36, 12, "#5b6b8c"); px(9, 62, 3, 16, "#4a5875"); px(42, 62, 3, 16, "#4a5875"); px(12, 64, 15, 9, "#6f80a6"); px(28, 64, 14, 9, "#6f80a6");
-  plant(66, 46); plant(6, 98); plant(280, 166); plant(8, 164);
+  plant(66, 46); plant(6, 98); plant(8, WH - 4); plant(60, WH - 4); plant(RX + 96, WH - 4);
   // kitchen: fridge, counter with coffee machine and snacks, water cooler
   px(4, 100, 14, 24, "#dfe6ee"); px(4, 110, 14, 1, "#aab4c4"); px(15, 104, 1, 4, "#7c8799"); px(15, 113, 1, 6, "#7c8799");
   px(20, 108, 36, 14, "#8b6b4a"); px(20, 106, 36, 4, "#c9a57a");
   px(24, 99, 9, 9, "#3b4456"); px(26, 101, 5, 3, "#1b2030"); px(27, 105, 3, 2, "#e8eef5"); px(31, 100, 1, 1, Math.floor(now / 700) % 2 ? "#ff6b6b" : "#7a2f2f");
   px(40, 100, 13, 8, "#4a5875"); ["#ffd166", "#ef6f6c", "#3ddc97", "#b388ff"].forEach((c, i) => px(41 + i * 3, 101 + (i % 2) * 3, 2, 3, c));
   px(62, 100, 8, 9, "#8be9fd"); px(63, 101, 6, 3, "#c8f4ff"); px(61, 109, 10, 13, "#dfe6ee"); px(64, 112, 1, 1, "#ef6f6c"); px(67, 112, 1, 1, "#7aa2f7");
-  // server closet
-  px(286, 128, 30, 38, "#2a3349");
-  for (let r = 0; r < 2; r++) { px(288 + r * 14, 130, 12, 34, "#1b2030"); for (let k = 0; k < 7; k++) { const on = (Math.floor(now / 160) + k * 3 + r * 5) % 7 > 1; px(289 + r * 14, 132 + k * 4.5, 10, 3, "#3b4456"); px(290 + r * 14, 133 + k * 4.5, 1, 1, state.busy ? (on ? "#ffd166" : "#7a5b17") : on ? "#3ddc97" : "#1f6f4f"); px(292 + r * 14, 133 + k * 4.5, 1, 1, on ? "#3ddc97" : "#1f6f4f"); } }
-  // printer by the corridor
-  px(278, 46, 10, 8, "#dfe6ee"); px(279, 44, 8, 2, "#ffffff"); px(280, 50, 6, 1, "#7c8799");
-  // floor plaque
-  ctx.font = `600 ${11 * K}px system-ui, sans-serif`;
-  const tw = ctx.measureText(title).width;
-  ctx.fillStyle = "rgba(20,26,40,.82)"; ctx.beginPath(); ctx.roundRect(6 * K, 6 * K, tw + 14 * K, 19 * K, 6 * K); ctx.fill();
-  ctx.fillStyle = "#f4f6fb"; ctx.fillText(title, 13 * K, 19.5 * K);
+  // server room: a row of racks along the wall, raised dark floor
+  px(RX + 6, 36, 96, 98, "#39425a"); for (let x = RX + 6; x < RX + 102; x += 12) px(x, 36, 0.5, 98, "#2f3850"); px(RX + 6, 134, 96, 2, "#2a3349"); px(RX + 6, 36, 1.5, 44, "#2a3349");
+  for (let r = 0; r < 5; r++) { const rx = RX + 12 + r * 17.5; px(rx, 40, 14, 38, "#1b2030"); for (let k = 0; k < 8; k++) { const on = (Math.floor(now / 160) + k * 3 + r * 5) % 7 > 1; px(rx + 1, 42 + k * 4.5, 12, 3, "#3b4456"); px(rx + 2, 43 + k * 4.5, 1, 1, state.busy ? (on ? "#ffd166" : "#7a5b17") : on ? "#3ddc97" : "#1f6f4f"); px(rx + 4, 43 + k * 4.5, 1, 1, on ? "#3ddc97" : "#1f6f4f"); } }
+  // meeting room: rug and a printer in the corner; the table is drawn with the people
+  px(RX + 10, 146, 90, WH - 152, "#4f6a8f"); px(RX + 12, 148, 86, WH - 156, "#5b7aa3");
+  px(RX + 88, 150, 10, 8, "#dfe6ee"); px(RX + 89, 148, 8, 2, "#ffffff"); px(RX + 90, 154, 6, 1, "#7c8799");
+  sign("servers", RX + 10, 137, "#cfd6e4"); sign("meeting room", RX + 14, 150, "#cfd6e4");
+}
+
+function sign(text, x, y, color) {
+  ctx.font = `600 ${10 * K}px system-ui, sans-serif`;
+  const w = ctx.measureText(text).width + 10 * K;
+  ctx.fillStyle = "rgba(20,26,40,.82)"; ctx.beginPath(); ctx.roundRect(x * U, y * U, w, 15 * K, 5 * K); ctx.fill();
+  ctx.fillStyle = color; ctx.fillText(text, x * U + 5 * K, y * U + 11 * K);
 }
 
 function plant(x, y) {
@@ -143,6 +170,7 @@ function person(sp, look, o) {
   px(x - 5, top + 9, 1, 5 - (back ? 1 - type : 0), look.color); px(x - 5, top + 14 - (back ? 1 - type : 0), 1, 1, look.skin);
   if (o.lead && !back) { px(x - 1, top + 9, 2, 3, "#ffd166"); }
   if (o.bag) px(x - 5, top + 10, 3, 5, "#8b5a2b");
+  if (o.kit) px(x - 6, top + 10, 2, 4, o.kit); // their own tool, carried along
   // head
   px(x - 4, top + 2, 8, 7, look.skin);
   const st = look.style;
@@ -158,13 +186,14 @@ function person(sp, look, o) {
     px(x - 1 + ex, top + 7, 2, 1, shade(look.skin));
     if (o.glasses) { px(x - 3, top + 4, 3, 1, OUTLINE); px(x, top + 4, 3, 1, OUTLINE); }
   }
-  if (st === 5) { px(x - 5, top, 10, 3, "#2c55b8"); px(x - 5, top + 2, back ? 10 : 11, 1, "#1f3f8f"); } // the mailman's cap
+  if (st === 5) { px(x - 5, top, 10, 3, look.cap); px(x - 5, top + 2, back ? 10 : 11, 1, shade(look.cap)); } // a cap: the mailman and the maintenance tech
   // things in hand
   const hx = x + 5, hy = top + 12;
   if (o.prop === "cup") { px(hx, hy, 2, 2, "#f4f6fb"); px(hx, hy, 2, 1, "#6f4e37"); }
   if (o.prop === "snack") px(hx, hy, 2, 2, "#ffd166");
   if (o.prop === "water") { px(hx, hy - 1, 2, 3, "#8be9fd"); }
   if (o.prop === "can") { px(hx, hy - 1, 3, 3, "#7aa2f7"); px(hx + 3, hy - 1, 2, 1, "#7aa2f7"); if (Math.floor(o.now / 150) % 2) px(hx + 5, hy + 1, 1, 2, "#8be9fd"); }
+  if (o.prop === "wrench") { px(hx, hy - 2, 1, 4, "#9aa5b1"); px(hx - 1, hy - 3, 3, 1, "#9aa5b1"); }
   if (o.prop === "mail") { px(hx, hy - 1, 4, 3, "#f4f6fb"); px(hx + 1, hy, 2, 1, "#9aa5b1"); }
   if (o.prop === "phone") { px(x + 4, top + 3, 1, 4, "#1b2030"); const r = Math.floor(o.now / 200) % 3; for (let k = 0; k <= r; k++) px(x + 6 + k * 2, top + 3 - k, 1, 2 + k * 2, "#ffd166"); }
   if (sit && back) chair(x, y + 1); // the chair back hides the lower body, shoulders show above it
@@ -218,62 +247,113 @@ function tag(text, x, y, color) {
   ctx.fillStyle = color; ctx.fillText(t, tx + 4 * K, ty + 10 * K);
 }
 
-// ---- one floor ----------------------------------------------------------------------------------
+// ---- the office ---------------------------------------------------------------------------------
 
-export function drawOffice(v, tank, floor, floors, world, now, wall) {
-  const bots = [...tank.bots.values()];
-  const dpr = window.devicePixelRatio || 1, CW = Math.max(320, Math.round(v.canvas.clientWidth * dpr)), CH = Math.round(CW * RH / RW);
+const table = () => { const x = L.RX + 28; px(x, 188, 56, 12, "#a67c52"); px(x, 188, 56, 1, "#c9a57a"); px(x, 200, 56, 2, "#8b6b4a"); px(x + 2, 202, 2, 3, "#6f5237"); px(x + 52, 202, 2, 3, "#6f5237"); px(x + 24, 191, 8, 5, "#e8eef5"); };
+
+// someone who wanders from stop to stop and rests a while at each: the pets and the maintenance tech
+function roam(sp, stops, speed, wall, rest) {
+  if (!sp.path.length && wall > sp.restUntil) {
+    if (sp.moved) { sp.moved = false; sp.nap = Math.random() < 0.4; sp.restUntil = wall + rest + Math.random() * rest * 2; }
+    else { sp.nap = false; sp.moved = true; sp.path = path(sp, stops[Math.floor(Math.random() * stops.length)]); }
+  }
+  return walk(sp, speed);
+}
+
+export function drawOffice(v, world, now, wall) {
+  const tanks = [...world.tanks.values()], dpr = window.devicePixelRatio || 1;
+  const CW = Math.max(320, Math.round(v.canvas.clientWidth * dpr)), CH = Math.max(200, Math.round(v.canvas.clientHeight * dpr));
   if (v.canvas.width !== CW || v.canvas.height !== CH) { v.canvas.width = CW; v.canvas.height = CH; }
-  ctx = v.ctx; U = CW / RW; K = dpr;
-  v.people ??= new Map(); v.guests ??= new Map(); v.seats ??= new Map();
-  const floorOf = s => floors.indexOf(s);
-  const seatFor = key => { if (!v.seats.has(key)) { const used = new Set(v.seats.values()); let i = 0; while (used.has(i) && i < 15) i++; v.seats.set(key, i % 15); } return seatOf(v.seats.get(key)); };
-  for (const key of v.seats.keys()) if (!tank.bots.has(key)) v.seats.delete(key);
+  ctx = v.ctx; K = dpr; L = plan(tanks, CW / CH); U = Math.min(CW / L.WW, CH / L.WH);
+  const ox = Math.round((CW - L.WW * U) / 2), oy = Math.round((CH - L.WH * U) * 0.3); // spare height goes mostly to the floor, not the wall
+  ctx.setTransform(1, 0, 0, 1, ox, oy);
+  v.people ??= new Map(); v.seats ??= new Map(); v.mail ??= new Map(); v.notes ??= 0;
+  const bots = tanks.flatMap(t => [...t.bots.values()]), all = new Map(bots.map(b => [b.key, b]));
+  const looks = new Map(bots.map(b => [b.key, lookFor(b.role, b.key, b.main)]));
   const blink = sp => { if (now > (sp.nextBlink ?? 0)) { sp.blinkUntil = now + 130; sp.nextBlink = now + 2200 + Math.random() * 4000; } };
 
-  room(now, `${floor + 1}F · ${tank.project}`, { tv: wall - (v.tvAt ?? 0) < 600, lift: wall - (v.liftAt ?? 0) < 900, busy: wall - (v.rackAt ?? 0) < 600 });
+  // seats: operators (devops, sre, infra...) work at the consoles in the server room, everyone else in their team's area
+  for (const key of v.seats.keys()) if (!all.has(key)) v.seats.delete(key);
+  for (const b of bots) {
+    if (v.seats.has(b.key)) continue;
+    const used = new Set(v.seats.values());
+    let s = looks.get(b.key).temperament === "operator" ? [0, 1, 2].map(k => `console:${k}`).find(c => !used.has(c)) : null;
+    // shortcut: a team has 8 desks and a ninth agent shares one; give big teams a second area if that turns out to be common
+    if (!s) { let i = 0; while (i < SEATS - 1 && used.has(`${b.session}#${i}`)) i++; s = `${b.session}#${i}`; }
+    v.seats.set(b.key, s);
+  }
+  const home = key => {
+    const s = v.seats.get(key);
+    if (!s) return null;
+    if (s.startsWith("console:")) return L.consoles[+s.slice(8)];
+    const cut = s.lastIndexOf("#"), pod = L.pods.get(s.slice(0, cut));
+    return pod ? seatOf(pod, +s.slice(cut + 1)) : null;
+  };
+  const beside = h => ({ x: h.x + 11, y: h.y + 4 });
+  const project = s => world.tanks.get(s)?.project;
+  // how one session reaches another: the same project just walks over; other teams meet in the meeting room, send the mailman or phone
+  const mode = x => (!x.toSession ? (x.style === "mail" || x.style === "call" ? x.style : "out") : project(x.fromSession) === project(x.toSession) ? "walk" : x.style === "mail" || x.style === "call" ? x.style : "meet");
 
-  const things = []; // everything that stands on the floor, drawn back to front
-  const taken = new Map(bots.map(b => [v.seats.get(b.key) ?? -1, b]));
-  for (let i = 0; i < 15; i++) {
-    const s = seatOf(i), bot = taken.get(i), sp = bot && v.people.get(bot.key), here = sp?.at === "desk";
-    things.push({ y: s.dy + 16, draw: () => { desk(s.dx, s.dy, bot ? lookFor(bot.role, bot.key, bot.main).tool : null, !!bot && here && (bot.state === "working" || bot.state === "stuck"), now); if (!here) chair(s.x, s.y - 4); } });
+  const n = { working: 0, waiting: 0, idle: 0 };
+  for (const b of bots) n[b.state === "stuck" ? "working" : b.state] += 1; // "done" lands in a key nobody reads
+  room(now, { tv: wall - (v.tvAt ?? 0) < 600, lift: wall - (v.liftAt ?? 0) < 900, busy: bots.some(b => b.action === "rack" && b.open.size), n, notes: v.notes }, ox / U + 1, oy / U + 1, (CH - oy) / U - L.WH + 1);
+  for (const t of tanks) {
+    const pod = L.pods.get(t.session), hue = hash(t.project) % 360, quiet = !!t.endedAt;
+    px(pod.x, pod.y + 9, 154, 88, quiet ? "#bfae93" : `hsl(${hue} 34% 56%)`); px(pod.x + 2, pod.y + 11, 150, 84, quiet ? "#cbb99c" : `hsl(${hue} 38% 68%)`);
+    sign(`${t.project}${pod.of > 1 ? ` #${pod.nth}` : ""} · ${quiet ? "quiet" : t.bots.size}`, pod.x + 3, pod.y + 1, quiet ? "#9aa5b1" : "#f4f6fb");
   }
 
-  const says = [];
+  const things = [{ y: 204, draw: table }], says = []; // everything that stands on the floor, drawn back to front
+  const sitter = new Map([...v.seats].map(([key, s]) => [s, key]));
+  const deskAt = (s, id) => {
+    const key = sitter.get(id), bot = all.get(key), here = !!bot && v.people.get(key)?.at === "desk";
+    things.push({ y: s.dy + 16, draw: () => { desk(s.dx, s.dy, bot ? looks.get(key).tool : null, here && (bot.state === "working" || bot.state === "stuck"), now); if (!here) chair(s.x, s.y - 4); } });
+  };
+  for (const t of tanks) for (let i = 0; i < SEATS; i++) deskAt(seatOf(L.pods.get(t.session), i), `${t.session}#${i}`);
+  L.consoles.forEach((s, k) => deskAt(s, `console:${k}`));
+
   bots.forEach((bot, i) => {
-    const look = lookFor(bot.role, bot.key, bot.main), seat = seatFor(bot.key);
+    const look = looks.get(bot.key), seat = home(bot.key);
+    if (!seat) return;
     let sp = v.people.get(bot.key);
     if (!sp) {
       // someone new walks in from the elevator; on a reload everyone is simply at their desk
-      const fresh = wall - bot.born < 4000;
-      v.people.set(bot.key, sp = { x: fresh ? SPOT.lift.x : seat.x, y: fresh ? SPOT.lift.y : seat.y, path: [], face: "back", at: fresh ? null : "desk", going: fresh ? null : "desk", want: fresh ? null : "desk", wantAt: 0 });
+      const fresh = wall - bot.born < 4000, at = fresh ? L.spot.lift : seat;
+      v.people.set(bot.key, sp = { x: at.x, y: at.y, path: [], face: "back", at: fresh ? null : "desk", going: fresh ? null : "desk", want: fresh ? null : "desk", wantAt: 0, fx: bot.effect });
       if (fresh) v.liftAt = wall;
     }
     blink(sp);
-    const out = world.visits.findLast(x => x.from === bot.key && wall - x.ts < 12000);
-    const ringing = world.visits.findLast(x => x.to === bot.key && x.style === "call" && wall - x.ts < 9000);
-    const peer = bot.target && wall - bot.sayAt < 6000 ? v.people.get(bot.target) : null;
-    const openFor = bot.open.size ? wall - Math.min(...bot.open.values()) : 0;
+    const out = world.visits.findLast(x => x.from === bot.key && wall - x.ts < 13000), inn = world.visits.findLast(x => x.to === bot.key && wall - x.ts < 13000);
+    const om = out && mode(out), im = inn && mode(inn);
+    const calling = (om === "call" && wall - out.ts < 9000) || (im === "call" && wall - inn.ts < 9000);
+    const peer = bot.target && bot.target !== bot.key && wall - bot.sayAt < 6000 ? home(bot.target) : null;
+    // a new or finished task gets written on the whiteboard
+    if (sp.fx !== bot.effect) { sp.fx = bot.effect; if (bot.effect === "idea" || bot.effect === "confetti") sp.boardUntil = wall + 7000; }
 
     // where this person should be right now
-    let key = "desk", to = seat, away = false;
-    if (bot.state === "done" && !bot.main) { key = "lift"; to = SPOT.lift; }
-    else if (out?.toSession && (out.style === "elevator" || out.style === "ladder")) { key = out.style === "ladder" ? "ladder" : "lift"; to = SPOT[key]; }
-    else if (peer && peer !== sp) { key = `peer:${bot.target}`; to = { x: peer.x + 12, y: aisle(peer.y) }; }
-    else if (bot.action === "rack" && openFor > 1500 && bot.state !== "waiting") { key = "rack"; to = SPOT.rack; }
-    else if (bot.state === "idle" && !ringing && out?.style !== "call") {
+    let key = "desk", to = seat, away = false, wait = 0;
+    if (bot.state === "done" && !bot.main) { key = "lift"; to = L.spot.lift; }
+    else if (om === "walk" && home(out.to)) { key = "visit"; to = beside(home(out.to)); }
+    else if (om === "meet") { key = "meetA"; to = L.meet[Math.floor(out.ts / 1000) % 3][0]; }
+    else if (im === "meet" && wall - inn.ts > 1200) { key = "meetB"; to = L.meet[Math.floor(inn.ts / 1000) % 3][1]; }
+    else if (om === "out" && wall - out.ts < 8000) { key = "lift"; to = L.spot.lift; }
+    else if (peer) { key = `peer:${bot.target}`; to = beside(peer); }
+    else if (wall < (sp.boardUntil ?? 0) && bot.state !== "waiting") { key = "board"; to = L.spot.board; }
+    else if (bot.state === "idle" && !calling) {
       if (wall > (sp.breakUntil ?? 0)) {
         sp.spot = Math.random() < 0.5 ? look.idle[0] : look.idle[Math.floor(Math.random() * look.idle.length)];
+        if ((look.temperament === "thinker" || look.temperament === "scribe") && Math.random() < 0.3) sp.spot = "board"; // made up, like the other breaks
         sp.breakUntil = wall + 20000 + Math.random() * 20000;
         sp.line = Math.random() < 0.35 ? look.lines[Math.floor(Math.random() * look.lines.length)] : ""; sp.lineUntil = wall + 5000;
       }
       key = bot.action === "nap" ? "couch" : sp.spot; if (key === "snack" && i % 2) key = "water";
-      to = key === "desk" ? seat : { x: SPOT[key].x + (key === "couch" || key === "tv" ? 0 : (i % 3) * 3), y: SPOT[key].y };
-    } else sp.breakUntil = 0;
-    head(sp, key, to, wall, key.startsWith("peer") || key === "lift" || key === "ladder" ? 0 : 700);
+      to = key === "desk" ? seat : key === "couch" || key === "tv" ? { x: 16 + (i % 3) * 10, y: L.spot[key].y } : { x: L.spot[key].x + (i % 3) * 3, y: L.spot[key].y };
+      wait = 700;
+    } else { sp.breakUntil = 0; wait = 700; }
+    if (key === "desk" && sp.at === "desk" && (sp.x !== seat.x || sp.y !== seat.y)) sp.going = null; // the desk moved (teams came or went): walk to it
+    head(sp, key, to, wall, wait);
     const moving = walk(sp, 0.45 + 0.2 * look.speed);
-    if (!moving && sp.going && !sp.at) sp.at = sp.going;
+    if (!moving && sp.going && !sp.at) { sp.at = sp.going; if (sp.at === "board" && wall < (sp.boardUntil ?? 0)) v.notes++; }
 
     // how they look there
     const o = { now, pose: moving ? "walk" : "stand", face: moving ? sp.face : "front", lead: bot.main, alpha: 1 };
@@ -285,13 +365,14 @@ export function drawOffice(v, tank, floor, floors, world, now, wall) {
     else if (at === "couch" || at === "tv") { o.pose = "sit"; o.face = "back"; o.sleep = bot.action === "nap"; if (!o.sleep) v.tvAt = wall; }
     else if (at === "coffee") o.prop = "cup"; else if (at === "snack") o.prop = "snack"; else if (at === "water") o.prop = "water";
     else if (at === "plant") { o.prop = "can"; o.face = "right"; }
-    else if (at === "rack") { o.face = "back"; o.typing = true; v.rackAt = wall; }
+    else if (at === "board") { o.face = "back"; o.typing = true; }
+    else if (at === "meetB") o.face = "back";
+    else if (at === "visit" || at?.startsWith("peer")) o.face = "left";
     else if (at === "lift") { away = true; v.liftAt = wall; }
-    else if (at === "ladder") { sp.climb = Math.min(40, (sp.climb ?? 0) + 0.8); away = sp.climb >= 40; }
-    if (at !== "ladder" && sp.climb) sp.climb = 0;
     if (bot.state === "done" && !bot.main) o.alpha = Math.max(0.25, 1 - (wall - bot.doneAt) / 20000);
-    if (ringing || out?.style === "call") { o.prop = "phone"; o.face = "front"; }
-    else if (out?.style === "mail" && wall - out.ts < 4000) o.prop = "mail";
+    if (calling) { o.prop = "phone"; o.face = "front"; }
+    else if (om === "mail" && wall - out.ts < 4000) o.prop = "mail";
+    if (moving && !o.prop) o.kit = KIT[look.tool];
     if (bot.state === "waiting") { o.face = "front"; o.wave = true; o.mark = "waiting"; }
     else if (bot.state === "stuck") { o.face = "front"; o.mark = "stuck"; }
     else if (bot.action === "nap" && at === "couch") o.mark = "sleep";
@@ -299,49 +380,48 @@ export function drawOffice(v, tank, floor, floors, world, now, wall) {
     else if (bot.action === "shake") o.mark = "fail";
     else if (bot.state === "done" && !bot.main) o.mark = "done";
     else if (bot.effect === "exclaim") o.mark = "hi";
-    const lift = sp.climb ?? 0;
-    if (!away) things.push({ y: sp.y, draw: () => { if (lift) { sp.y -= lift; person(sp, look, { ...o, face: "back", alpha: 1 - lift / 45 }); sp.y += lift; } else person(sp, look, o); } });
     if (away) return;
+    things.push({ y: sp.y, draw: () => person(sp, look, o) });
     const real = bot.say && (bot.state === "waiting" || bot.state === "stuck" || wall - bot.sayAt < 7000);
     says.push({ sp, name: bot.name, color: bot.state === "waiting" ? "#ffd166" : bot.state === "stuck" ? "#ff8f87" : bot.main ? "#ffffff" : "#cfd6e4", text: real ? bot.say : wall < (sp.lineUntil ?? 0) && bot.state === "idle" ? sp.line : "", dim: !real, at: real ? bot.sayAt : 0, look });
   });
-  for (const key of v.people.keys()) if (!tank.bots.has(key)) v.people.delete(key);
+  for (const key of v.people.keys()) if (!all.has(key)) v.people.delete(key);
 
-  // guests from other floors, and the mailman
+  // the mailman: in by the elevator, picks the letter up at the sender's desk, hands it over, and leaves
   for (const x of world.visits) {
-    const age = wall - x.ts, here = x.toSession ? x.toSession === tank.session : x.fromSession === tank.session;
-    if (x.style === "call" || !here || age > 16000 || (!x.toSession && x.style !== "mail")) continue;
-    if (age < 3000 && x.toSession) continue; // still on the way
-    const mail = x.style === "mail", door = SPOT[x.style === "ladder" ? "ladder" : "lift"], whom = v.people.get(x.toSession ? x.to : x.from);
-    const look = mail ? MAILMAN : lookFor(x.fromRole, x.from, x.fromMain), near = whom ? { x: whom.x + 12, y: aisle(whom.y) } : { x: 150, y: 76 }, leaving = age > 10500;
-    let sp = v.guests.get(x.ts);
-    if (!sp) { const late = age > 6500; v.guests.set(x.ts, sp = { x: late ? near.x : door.x, y: late ? near.y : door.y, path: [], face: "front", going: late ? "near" : null, at: late ? "near" : null, want: null, wantAt: 0 }); }
+    if (mode(x) !== "mail") continue;
+    const a = home(x.from), b = x.to && home(x.to);
+    let sp = v.mail.get(x.ts);
+    if (!sp) { if (wall - x.ts > 8000 || !a) continue; v.mail.set(x.ts, sp = { ...L.spot.lift, path: [], face: "front", stage: 0 }); v.liftAt = wall; }
+    if (sp.gone || !a) continue;
+    const stops = [beside(a), b && beside(b)].filter(Boolean), last = sp.stage >= stops.length, key = last ? "out" : `s${sp.stage}`;
     blink(sp);
-    head(sp, leaving ? "door" : "near", leaving ? door : near, wall, 0);
+    head(sp, key, last ? L.spot.lift : stops[sp.stage], wall, 0);
     const moving = walk(sp, 0.75);
-    if (!moving && !sp.at) sp.at = sp.going;
-    if (Math.hypot(sp.x - door.x, sp.y - door.y) < 6 && x.style !== "ladder") v.liftAt = wall;
-    if (leaving && !moving) continue; // gone through the door
-    const there = !moving && sp.at === "near";
-    things.push({ y: sp.y, draw: () => person(sp, look, { now, pose: moving ? "walk" : "stand", face: moving ? sp.face : "left", bag: mail, lead: x.fromMain && !mail, prop: mail && (x.toSession ? !leaving : leaving) ? "mail" : null }) });
-    says.push({ sp, name: mail ? "mailman" : x.fromName, color: "#8be9fd", text: there && x.toSession ? x.text : "", dim: false, at: wall, look });
+    if (!moving && !sp.at) { sp.at = sp.going; sp.since = wall; }
+    if (!moving && sp.at === key) { if (last) { sp.gone = true; v.liftAt = wall; continue; } if (wall - sp.since > 1800) sp.stage++; }
+    const carrying = sp.stage >= 1 && (!b || sp.stage < 2), handing = !moving && !!b && sp.stage === 1;
+    things.push({ y: sp.y, draw: () => person(sp, MAILMAN, { now, pose: moving ? "walk" : "stand", face: moving ? sp.face : "left", bag: true, prop: carrying ? "mail" : null }) });
+    says.push({ sp, name: "mailman", color: "#8be9fd", text: handing ? x.text : "", dim: false, at: wall, look: MAILMAN });
   }
-  for (const ts of v.guests.keys()) if (wall - ts > 16000) v.guests.delete(ts);
+  for (const ts of v.mail.keys()) if (!world.visits.some(x => x.ts === ts)) v.mail.delete(ts);
 
-  // the office pet: wanders, sits, naps. it is only here to keep everyone company.
-  const kind = PETS[hash(tank.session) % PETS.length];
-  v.pet ??= { x: 60, y: 96, path: [], face: "right", restUntil: 0 };
-  if (!v.pet.path.length && wall > v.pet.restUntil) {
-    if (v.pet.moved) { v.pet.moved = false; v.pet.nap = Math.random() < 0.4; v.pet.restUntil = wall + 6000 + Math.random() * 14000; }
-    else { v.pet.nap = false; v.pet.moved = true; v.pet.path = path(v.pet, PET_STOPS[Math.floor(Math.random() * PET_STOPS.length)]); }
+  // staff and pets are only here to keep the office alive: they are not agents
+  v.tech ??= { x: L.RX + 54, y: 84, path: [], face: "front", restUntil: 0 };
+  const fixing = !roam(v.tech, [...[0, 1, 2, 3, 4].map(r => ({ x: L.RX + 19 + r * 17.5, y: 84 })), { x: 70, y: 46 }, { x: 34, y: 128 }, { x: L.RX + 84, y: 164 }], 0.5, wall, 3500);
+  blink(v.tech);
+  things.push({ y: v.tech.y, draw: () => person(v.tech, TECH, { now, pose: fixing ? "stand" : "walk", face: fixing ? "back" : v.tech.face, prop: fixing ? (v.tech.x < 80 ? "can" : "wrench") : null }) });
+  says.push({ sp: v.tech, name: "maintenance", color: "#f2c14e", text: "", dim: true, at: 0, look: TECH });
+  v.pets ??= [{ x: 60, y: 96, kind: PETS[0] }, { x: 150, y: 89, kind: PETS[3] }].map(p => ({ ...p, path: [], face: "right", restUntil: 0 }));
+  for (const p of v.pets) {
+    roam(p, [{ x: 40, y: 92 }, ...L.A.map(y => ({ x: 92 + Math.random() * (L.RX - 104), y }))], p.kind.dog ? 0.5 : 0.35, wall, 7000);
+    things.push({ y: p.y, draw: () => pet(p, p.kind, now) });
   }
-  walk(v.pet, kind.dog ? 0.5 : 0.35);
-  things.push({ y: v.pet.y, draw: () => pet(v.pet, kind, now) });
 
   things.sort((a, b) => a.y - b.y).forEach(t => t.draw());
   for (const s of says) tag(s.name, s.sp.x, s.sp.y, s.color);
   says.sort((a, b) => a.at - b.at);
-  for (const s of says) if (s.text) bubble(s.text, s.sp.x, s.sp.y, s.look.color, s.dim, CW);
+  for (const s of says) if (s.text) bubble(s.text, s.sp.x, s.sp.y, s.look.color, s.dim, L.WW * U);
 }
 
 const PETS = [{ color: "#e89a4a" }, { color: "#5b6577" }, { color: "#f4f6fb" }, { color: "#b9824f", dog: true }, { color: "#3a3f4b", dog: true }];

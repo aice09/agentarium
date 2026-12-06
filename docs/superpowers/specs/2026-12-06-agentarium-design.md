@@ -337,3 +337,12 @@ following, chat, GitHub polling and Gemini are not carried over.
   constant speed and a change of destination must hold for 0.7 s before
   anyone gets up. The robot side view remains as "classic"; the flat top
   view is gone.
+- **One shared office (0.5.0).** The office view is a single canvas that
+  fills the window and can go full screen. Sessions are teams with a group
+  of eight desks each, grouped by project; the layout (`plan` in
+  `web/office.js`) picks the number of columns that fits the screen best.
+  Same-project sessions reach each other by walking over; different projects
+  meet in the meeting room, use the mailman or phone. Operators sit in the
+  server room. A whiteboard collects a note per task event and a wall screen
+  shows live counts. The maintenance tech and the pets are decoration, not
+  agents. The classic view still shows one floor per session.

@@ -7,6 +7,7 @@ export function demoEvents(t0 = 0, loop = 0) {
   const at = (sec, session, project, o) => out.push({ ts: t0 + sec * 1000, session, project, ...o });
   const shop = (sec, o) => at(sec, "demo-shop", "shop", o);
   const api = (sec, o) => at(sec, "demo-api", "api-server", o);
+  const pay = (sec, o) => at(sec, "demo-shop-pay", "shop", o); // a second session on the same project
   const docs = (sec, o) => at(sec, `demo-docs-${loop}`, "handbook", o);
   let n = 0;
   // one tool call: start and finish
@@ -47,6 +48,21 @@ export function demoEvents(t0 = 0, loop = 0) {
   use(shop, 62, 3, "Bash", "Push the branch");
   shop(56, { event: "PreToolUse", tool: "SendMessage", id: `d${loop}-x1`, to: "api-server", kind: "session", style: "elevator", text: "Is staging back? Our checkout tests need it." });
   shop(66, { event: "Stop" });
+
+  // shop, second session: someone else works on payments in the same project, so the two just walk over
+  pay(2, { event: "SessionStart" });
+  pay(3, { event: "UserPromptSubmit" });
+  use(pay, 4, 3, "Read", "payment.rs");
+  pay(8, { event: "PreToolUse", tool: "Agent", id: `d${loop}-a7`, to: "software-architect", text: "Sketch the refund flow" });
+  pay(9, { event: "SubagentStart", agent: `ar${loop}`, role: "software-architect" });
+  use(pay, 10, 4, "Read", "refund.rs", { agent: `ar${loop}`, role: "software-architect" });
+  pay(15, { event: "TaskCreated", text: "Refunds go through the ledger", agent: `ar${loop}`, role: "software-architect" });
+  use(pay, 24, 4, "Write", "refund-flow.md", { agent: `ar${loop}`, role: "software-architect" });
+  pay(30, { event: "SubagentStop", text: "Refund flow sketched: three steps, one ledger entry.", agent: `ar${loop}`, role: "software-architect" });
+  use(pay, 31, 5, "Edit", "payment.rs");
+  pay(38, { event: "PreToolUse", tool: "SendMessage", id: `d${loop}-x5`, to: "demo-shop", kind: "session", text: "I am changing the totals type. Are you touching cart.rs?" });
+  use(pay, 52, 6, "Bash", "Run the payment tests");
+  pay(70, { event: "Stop" });
 
   // api-server: an operator chases an outage while a reviewer and a scout look around
   api(3, { event: "SessionStart" });

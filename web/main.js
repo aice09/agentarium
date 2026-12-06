@@ -1,4 +1,4 @@
-// Wires the event stream to the world model and draws the building: one floor per session.
+// Wires the event stream to the world model and draws the office: one team per session.
 import { createWorld, apply, tick } from "./world.js";
 import { lookFor } from "./look.js";
 import { use, makeSprite, moveSprite, drawBot, drawParts, drawScene, drawDesk, drawLink, drawBubble, drawLabel, burst, studio, STATION } from "./bot.js";
@@ -24,6 +24,12 @@ let view = VIEWS.find(v => v === params.get("view")) ?? VIEWS.find(v => v === sa
 $("view").value = view;
 document.body.dataset.view = view;
 $("view").onchange = e => { view = e.target.value; document.body.dataset.view = view; saved.set(view); };
+// the office is one canvas that fills the page; it can go full screen like a game
+const stage = { canvas: $("stage"), ctx: $("stage").getContext("2d") };
+const full = () => (document.fullscreenElement ? document.exitFullscreen() : $("game").requestFullscreen?.());
+const chat = () => $("chat").setAttribute("aria-pressed", String(!document.body.classList.toggle("nochat")));
+$("full").onclick = full; $("chat").onclick = chat;
+addEventListener("keydown", e => { if (e.target.tagName === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === "f") full(); if (e.key === "c") chat(); });
 
 function viewFor(tank) {
   let v = views.get(tank.session);
@@ -189,17 +195,15 @@ function drawMessages() {
 function render(now) {
   frame++;
   const wall = Date.now(), floors = [...world.tanks.keys()];
-  floors.forEach((session, i) => {
-    const tank = world.tanks.get(session);
-    if (view === "classic") return drawTank(tank, i, floors, now, wall);
-    const v = viewFor(tank);
-    v.el.classList.toggle("ended", !!tank.endedAt);
-    v.canvas.setAttribute("aria-label", `floor ${i + 1}, ${tank.project}: ` + [...tank.bots.values()].map(b => `${b.name} ${b.state}`).join(", "));
-    drawOffice(v, tank, i, floors, world, now, wall);
-  });
+  if (view === "classic") floors.forEach((session, i) => drawTank(world.tanks.get(session), i, floors, now, wall));
+  else {
+    drawOffice(stage, world, now, wall);
+    const label = [...world.tanks.values()].map(t => `${t.project}: ` + [...t.bots.values()].map(b => `${b.name} ${b.state}`).join(", ")).join("; ") || "an empty office";
+    if (label !== stage.label) stage.canvas.setAttribute("aria-label", stage.label = label);
+  }
   for (const [session, v] of views) if (!world.tanks.has(session)) { v.el.remove(); views.delete(session); }
   const agents = [...world.tanks.values()].reduce((n, t) => n + t.bots.size, 0);
-  $("count").textContent = `${floors.length} floor${floors.length === 1 ? "" : "s"} · ${agents} agent${agents === 1 ? "" : "s"}`;
+  $("count").textContent = `${floors.length} team${floors.length === 1 ? "" : "s"} · ${agents} agent${agents === 1 ? "" : "s"}`;
   $("empty").hidden = floors.length > 0;
   drawMessages();
   requestAnimationFrame(render);
