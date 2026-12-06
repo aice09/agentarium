@@ -9,16 +9,16 @@ Code: [`web/world/building.js`](../../web/world/building.js) (model, generator, 
 {
   id: "agentarium-hq", name: "Agentarium HQ", projection: "isometric",
   floors: [{
-    id: "l2", name: "Engineering and Operations", level: 2, template: "engineering", width: 56, height: 24,
-    regions: [ // non-overlapping rectangles in tiles
-      { id: "l2:core", name: "Lift and stairs", kind: "core", x: 0, y: 0, w: 6, h: 24 },
-      { id: "l2:corridor", name: "Corridor", kind: "corridor", x: 6, y: 11, w: 46, h: 2 },
+    id: "l2", name: "Engineering and Operations", level: 2, template: "engineering", width: 88, height: 12,
+    regions: [ // non-overlapping rectangles in tiles; y = 0 is the back wall
+      { id: "l2:corridor", name: "Walkway", kind: "corridor", x: 0, y: 9, w: 88, h: 3 },
+      { id: "l2:core", name: "Stairs and lift", kind: "core", x: 40, y: 0, w: 8, h: 9 },
       { id: "l2:security-operations-center", name: "Security Operations Center", dept: "security", kind: "noc",
-        restricted: true, x: 43, y: 0, w: 9, h: 11, capacity: 4 }, ...
+        restricted: true, x: 32, y: 0, w: 8, h: 9, capacity: 4 }, ...
     ],
     doors: [ // an edge between tile (x, y) and its neighbour on `side` that people may cross
-      { floor: "l2", x: 47, y: 10, side: "s", restricted: true }, ...
-      { floor: "l1", x: 7, y: 23, side: "s", outside: true }   // the street entrance
+      { floor: "l2", x: 36, y: 8, side: "s", restricted: true }, ...
+      { floor: "l1", x: 2, y: 11, side: "s", outside: true }   // the street entrance
     ],
   }],
   links: [ // vertical connections
@@ -52,27 +52,28 @@ generate({
 ```
 
 `defaultFloors(basements, aboveGround)` gives a sensible starting list for any count; the page accepts
-`?floors=2,6` to try one. Sizes: `small` 40 x 20, `medium` 56 x 24, `large` 72 x 28, or any width and
-height (24 to 160 by 14 to 60 tiles).
+`?floors=2,6` to try one. Sizes (width x depth): `small` 48 x 10, `medium` 64 x 12, `large` 80 x 14, or
+any width and depth (24 to 200 by 8 to 30 tiles). A floor is widened when its rooms need more room, and
+floors without their own width share one, so the building is a straight block.
 
-## How a floor is laid out (generator v0)
+## How a floor is laid out (generator v0, ADR 0009)
+
+Seen from the front; y = 0 is the back wall.
 
 ```
-x=0      6                                              W-4  W
- ┌──────┬──────────┬────────┬───────────┬─────────────┬────┐
- │ lift │  room    │ room   │  room     │   room      │ em │  rooms above the corridor,
- │      │    ▼     │   ▼    │    ▼      │     ▼       │ er │  each with a door in its bottom wall
- │      ├──────────┴────────┴───────────┴─────────────┤ ge │
- │ core ▶            corridor (2 tiles)               ◀ nc │
- │      ├──────────┬────────┬───────────┬─────────────┤ y  │
- │stairs│    ▲     │   ▲    │    ▲      │     ▲       │    │  rooms below, doors in their top wall
- └──────┴─▲────────┴────────┴───────────┴─────────────┴────┘
-          street entrance (lowest above-ground floor)
+x=0                         cx            cx+8                        W-4   W
+ ┌────────┬─────────┬──────┬──────────────┬─────────┬────────┬───────┬─────┐ y=0
+ │ room   │ room    │ room │ stairs  lift │ room    │ room   │ room  │ em. │
+ │        │         │      │  ╱╱╱    ▯▯▯  │         │        │       │stair│
+ │        │         │      │  ╱╱╱         │         │        │       │     │
+ └───▯────┴────▯────┴──▯───┴──▯───────▯───┴────▯────┴───▯────┴───▯───┴──▯──┘ y=H-4
+   walkway, 3 tiles deep, with a glass railing along the front               y=H-3..H-1
+ ▯ street entrance (lowest floor above ground)
 ```
 
-Every floor has the core and the emergency stairs in the same place, so stairs and the lift line up.
-Rooms share the row by their `weight`. This is a starting layout; the editor (milestone 2) moves and
-resizes rooms afterwards.
+Every floor has the core in the middle and the emergency stairs at the right end, so stairs and the
+lift line up. Rooms share each half by their `weight`. This is a starting layout; the editor
+(milestone 2) moves and resizes rooms afterwards.
 
 ## Checks
 
@@ -93,4 +94,4 @@ Tests: [`tests/building.test.mjs`](../../tests/building.test.mjs).
   kind, weight, restricted).
 - A floor: add an entry to `floors` with a new `level`; stairs and the lift extend to it.
 - A floor template: add an entry to `TEMPLATES` with its room list. A new room `kind` also needs a
-  furniture rule in `furnish.js` and a floor finish in `web/render/iso.js` (sprites, from milestone 3).
+  furniture rule in `furnish.js` and a floor finish in `web/render/section.js` (sprites, from milestone 3).

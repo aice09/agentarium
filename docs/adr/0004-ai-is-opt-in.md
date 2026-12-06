@@ -1,13 +1,13 @@
 # 0004 AI is off by default; what may be sent is fixed in code
 
-Status: **proposed**, needs the owner's decision (changes a public privacy promise)
+Status: accepted (2026-12-06). The owner confirmed: off by default.
 
 ## Context
 README and the page footer promise that everything stays on the machine. Gemini conversations send text
 to Google. The hook log contains project folder names, short tool descriptions, file base names and up
 to 300 characters of agent messages.
 
-## Proposal
+## Decision
 - **Mode A, simulation only, is the default** and needs no key. Modes B and C are switched on in settings.
 - What a character may send is decided by a context builder in code, not by the model or the prompt:
   - Independent characters (receptionist, café, maintenance and so on) get their own profile, the room

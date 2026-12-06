@@ -8,8 +8,8 @@ served from the plugin folder with no build step and no dependencies. Phaser wou
 sprite batching (WebGL), cameras, tweens and a loader.
 
 ## Decision
-Stay on Canvas 2D. Put drawing behind a small interface (`createIsoView(canvas).draw(scene)` in
-`web/render/iso.js`, to grow into a `Renderer` with `draw`, `pick(x, y)` and a camera) that only reads
+Stay on Canvas 2D. Put drawing behind a small interface (`createSectionView(canvas).draw(building, furniture, focus)`
+in `web/render/section.js`, to grow into a `Renderer` with `draw`, `pick(x, y)` and a camera) that only reads
 data. Static floor layers are baked once into an offscreen canvas and scaled with smoothing off.
 
 ## Why

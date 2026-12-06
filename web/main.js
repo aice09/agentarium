@@ -5,7 +5,7 @@ import { use, makeSprite, moveSprite, drawBot, drawParts, drawScene, drawDesk, d
 import { drawOffice } from "./office.js";
 import { generate, defaultFloors, floorLabel } from "./world/building.js";
 import { furnish } from "./world/furnish.js";
-import { createIsoView } from "./render/iso.js";
+import { createSectionView } from "./render/section.js";
 import { demoEvents, DEMO_MS } from "./demo.js";
 
 const RATIO = 0.23; // floor height / width
@@ -34,9 +34,10 @@ const chat = () => $("chat").setAttribute("aria-pressed", String(!document.body.
 // the building preview (milestone 1 of the redesign): ?floors=1,3 means one basement and three floors above ground
 const [under, above] = (params.get("floors") ?? "1,3").split(",").map(n => Math.max(0, Math.min(12, Math.floor(Number(n)) || 0)));
 const building = generate({ name: "Agentarium HQ", floors: defaultFloors(under, Math.max(1, above)) });
-const iso = createIsoView($("iso")), furniture = new Map(building.floors.map(f => [f.id, furnish(f)]));
-$("floor").replaceChildren(...[...building.floors].reverse().map(f => { const o = el("option", "", `${floorLabel(f)} · ${f.name}`); o.value = f.id; return o; }));
-$("floor").value = building.floors.find(f => f.id === params.get("floor"))?.id ?? building.floors.find(f => f.level === 1)?.id ?? building.floors[0].id;
+const section = createSectionView($("iso")), furniture = new Map(building.floors.map(f => [f.id, furnish(f)]));
+$("floor").replaceChildren(el("option", "", "whole building"), ...[...building.floors].reverse().map(f => { const o = el("option", "", `${floorLabel(f)} · ${f.name}`); o.value = f.id; return o; }));
+$("floor").firstChild.value = "";
+$("floor").value = building.floors.find(f => f.id === params.get("floor"))?.id ?? "";
 $("full").onclick = full; $("chat").onclick = chat;
 addEventListener("keydown", e => { if (e.target.tagName === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === "f") full(); if (e.key === "c") chat(); });
 
@@ -204,7 +205,7 @@ function drawMessages() {
 function render(now) {
   frame++;
   const wall = Date.now(), floors = [...world.tanks.keys()];
-  if (view === "building") { const f = building.floors.find(x => x.id === $("floor").value); iso.draw(building, f, furniture.get(f.id)); }
+  if (view === "building") section.draw(building, furniture, $("floor").value);
   else if (view === "classic") floors.forEach((session, i) => drawTank(world.tanks.get(session), i, floors, now, wall));
   else {
     drawOffice(stage, world, now, wall);

@@ -1,6 +1,6 @@
 # 0003 Call Gemini over REST from the local server instead of `@google/genai`
 
-Status: **proposed**, needs the owner's decision (the request names the SDK explicitly)
+Status: accepted (2026-12-06). The owner chose option 1, the REST API.
 
 ## Context
 The redesign asks for the official `@google/genai` SDK. agentarium is installed as a Claude Code plugin:
@@ -17,7 +17,7 @@ used only the Node standard library so far.
 3. **Install on first use.** `bin/agentarium` runs `npm install` into the plugin folder when AI is turned
    on. Needs network and npm at that moment, and runs package install scripts on the user's machine.
 
-## Proposal
+## Decision
 Option 1, behind the `AIProvider` interface (`generateResponse`, `streamResponse`, `healthCheck`,
 `getModelInfo`), so the SDK can replace it later without touching characters.
 

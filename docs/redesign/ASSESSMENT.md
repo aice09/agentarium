@@ -42,12 +42,12 @@ Claude Code hooks ──> hooks/record.mjs ──> ~/.claude/agentarium/events.j
 
 ## What the redesign asks for that clashes with how agentarium is built
 
-These are not settled by this milestone; each has a proposed ADR for the owner to accept or change.
+The owner settled these on 2026-12-06; see the ADRs.
 
 | Request | Clash | ADR |
 |---|---|---|
-| Use the `@google/genai` SDK | The plugin has no install step and no dependencies | 0003 (proposed) |
-| Gemini conversations with context | "Nothing leaves this machine" | 0004 (proposed) |
-| Enter an API key in a settings panel, save the building | The server is read-only today; a writable localhost server can be hit by any web page | 0005 (proposed) |
-| Use the listed asset packs | The only 2:1 isometric office pack forbids redistribution; the repo is public | 0006 |
+| Use the `@google/genai` SDK | The plugin has no install step and no dependencies | 0003 |
+| Gemini conversations with context | "Nothing leaves this machine" | 0004 |
+| Enter an API key in a settings panel, save the building | The server is read-only today; a writable localhost server can be hit by any web page | 0005 |
+| Use the listed asset packs | The only matching office packs forbid redistribution; the repo is public; nothing is bought | 0006 |
 | Phaser, Tiled, MkDocs | Each adds a dependency or a build step | 0001, 0002, 0007 |

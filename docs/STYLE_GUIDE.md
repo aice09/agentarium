@@ -1,37 +1,38 @@
 # Visual style guide
 
-The target look for the building view: a warm, detailed pixel-art office seen from above at a 2:1
-isometric angle, like a management sim. This guide fixes the numbers every sprite must follow so assets
-from different hands look like one place.
+The target look for the building view: the owner's reference image of 2026-12-06 (not committed, see
+ADR 0006). A warm, detailed pixel-art office building cut open from the front, every floor visible at
+once, like a management sim. This guide fixes the numbers every sprite must follow so assets made at
+different times look like one place.
 
-> **About the references.** The redesign brief points to "the supplied Agentarium visual references".
-> No images were attached to that brief. This guide follows the four pixel-office references shared
-> earlier (warm wooden floors, dark outlines, small detailed people, plants and appliances) and the
-> brief's text. Check it against the references you meant before final art is made.
+What the reference shows, and so what we draw:
+- floors stacked, top floor with big windows and a roof garden, basement with pipes and racks;
+- rooms side by side along the back wall, glass fronts, wooden doors, steel doors with card readers on
+  restricted rooms, a sign over each room ("DATA CENTER  B1-01");
+- a walkway with a glass railing in front of each floor; a stair and lift core in the middle with floor
+  numbers; emergency stairs and exit signs;
+- brick side walls, a dusk city behind, a street with bollards and lamps below;
+- warm pendant lamps, plants everywhere, lots of small people at desks, in meetings, on the stairs.
 
-## Projection and grid
+## Projection and grid (ADR 0009)
 
 | Item | Value |
 |---|---|
-| Projection | 2:1 dimetric ("pixel isometric"): one tile is a diamond twice as wide as tall |
-| Tile (final art) | **64 x 32 px** diamond. Matches the ThirdAngle isometric office packs, so they work as a local skin (ADR 0006) |
-| Tile (current prototype) | 32 x 16 px, flat-shaded boxes; replaced in milestone 3 |
-| Screen position of tile (x, y) | `sx = (x - y) * 32`, `sy = (x + y) * 16` (at 64 x 32) |
-| Lines | Diagonals step 2 px across, 1 px down. No anti-aliasing |
-| Outer wall height | 3 tiles = 96 px (prototype: 44 px) |
-| Inner wall (cutaway) | 14 px high with a 2 px light cap, so rooms stay visible (prototype: 7 px) |
-| Scaling | Whole or half steps only, `imageSmoothingEnabled = false` |
-
-The view is a dollhouse cutaway: the two back outer walls are full height with windows; inner walls and
-the two near outer walls are low.
+| Projection | Oblique front view: width straight across, depth up and slightly right, height straight up |
+| Tile | 16 px across. One tile of depth moves 7 px up and 2 px right |
+| Screen position of a point (x, depth d, height z) | `sx = x * 16 + d * 2`, `sy = base - d * 7 - z` |
+| Floor | 12 tiles deep: 9 for the rooms, 3 for the walkway |
+| Wall height | 64 px; slab between floors 14 px |
+| Visible faces | front, top, right side (the right side at 80 % of the front's brightness) |
+| Scaling | Whole or half steps when fitting, `imageSmoothingEnabled = false` |
 
 ## Characters
 
 | Item | Value |
 |---|---|
-| Frame | 32 x 48 px, feet anchored at (16, 44) |
-| Height | 36 to 42 px standing, about 1.3 tiles; head 10 to 12 px |
-| Directions | 4 drawn (NE, NW, SE, SW); the other 4 mirror |
+| Frame | 16 x 32 px, feet anchored at (8, 30) |
+| Height | 24 to 28 px standing (about 1.5 tiles), head 7 to 8 px |
+| Directions | front, back, left (right is mirrored), as in the reference |
 | Layers, back to front | shadow, body (skin), legs and shoes, torso clothing, head, hair, accessories (glasses, headphones, hat), held prop |
 | Variety target | 8 skin tones, 20 hair styles x 8 hair colours, 12 outfits, 6 accessories, 3 body builds |
 | Outline | 1 px, a darker shade of the fill (not black) on the outside edge only |
@@ -58,19 +59,20 @@ cream tiles, labs light vinyl, garden grass, service areas concrete.
 
 ## Light and shadow
 
-- Light comes from the top left (from the windows on the back wall).
-- Each object has three tones: top (lightest), left face (mid), right face (about 82 % of the left).
-- Contact shadow: a 1-tile diamond at 25 % black under characters and loose objects; none under
-  objects that touch a wall.
+- Warm pendant lamps in every room (`#ffd27a`) with a soft glow; a dusk sky outside.
+- Each object has three tones: top (lightest), front, right side (about 80 % of the front).
+- Contact shadow: a 1-tile ellipse at 25 % black under characters and loose objects.
 - Night (day/night cycle, milestone 6): a multiply overlay plus lit sprites for screens, lamps and LEDs.
 
 ## Anchors and layering
 
-- Every sprite has an anchor at the **front corner of its footprint on the floor** (the bottom point of
-  the diamond it stands on). Footprint in tiles is stored with the sprite.
-- Draw order: floor layer (baked), then everything standing, sorted by the anchor's `x + y`, then by `x`.
-  Walls count as standing objects on their tile.
-- Overhead objects (hanging lights, signs) are a separate layer above characters.
+- Every object sprite is anchored at the **front-left corner of its footprint on the floor**. The
+  footprint in tiles is stored with the sprite.
+- Draw order per floor: back wall, floor (baked), then row by row from the back wall to the walkway;
+  within a row, left to right: partition walls and objects whose front edge is on that row. Characters
+  sort into the same rows. Room fronts (glass and doors) after the last room row, then the walkway and
+  its railing, then ceiling lamps.
+- Signs are drawn by the page at screen resolution, so they stay sharp at any zoom.
 
 ## Animation
 

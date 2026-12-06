@@ -4,7 +4,7 @@ The brief: turn agentarium into a multi-floor isometric pixel-art office where r
 work next to simulated employees you can talk to, in a building the user configures. This plan cuts it
 into seven milestones, each a reviewed pull request (or a few) with tests green.
 
-![The building preview: floor L2, Engineering and Operations](m1-preview.png)
+![The building preview: the whole building cut open from the front](m1-preview.png)
 
 Read first: [ASSESSMENT.md](ASSESSMENT.md), [ADRs](../adr/README.md), [style guide](../STYLE_GUIDE.md),
 [building model](../world/BUILDING_MODEL.md).
@@ -25,7 +25,8 @@ Read first: [ASSESSMENT.md](ASSESSMENT.md), [ADRs](../adr/README.md), [style gui
 - Repository assessment, ADRs 0001 to 0008, style guide, asset licence research, sprite guidelines.
 - Building data model: regions, thin walls, doors, access rules, stairs, lift; generator from a config
   with floor templates and any number of floors; validator; furniture rules.
-- Isometric prototype view ("building (preview)") drawn from that data, floor selector, `?floors=b,a`.
+- Front-cutaway prototype view ("building (preview)") of the whole building drawn from that data, matching the
+  layout of the owner's reference (ADR 0009); floor selector that zooms in, drag to pan, wheel to zoom, `?floors=b,a`.
 - Exit: tests for connectivity, access and furniture pass; the preview renders every floor.
 
 ### M2 Building, navigation and persistence
@@ -35,7 +36,7 @@ Read first: [ASSESSMENT.md](ASSESSMENT.md), [ADRs](../adr/README.md), [style gui
 - Building editor in the page: add, remove, rename, reorder, resize floors; add, move, resize rooms;
   every change runs `validate()`; removing an occupied room or floor asks first and lists who is affected.
 - Setup wizard (identity, size, floors and templates, lifts and stairs, departments, review, generate).
-- Saving through the local API (ADR 0005, needs approval); the Pages demo keeps a built-in building.
+- Saving through the local API (ADR 0005); the Pages demo keeps a built-in building.
 - Exit: tests for paths across floors, blocked doors, invalid targets, safe removal; save survives a restart.
 
 ### M3 Sprite and asset pipeline
@@ -43,7 +44,6 @@ Read first: [ASSESSMENT.md](ASSESSMENT.md), [ADRs](../adr/README.md), [style gui
   draw calls in the renderer; floor layers stay baked.
 - First original sprite set for architecture and the most used furniture; the prototype boxes go away
   room kind by room kind.
-- Optional local skin import for a bought pack (ADR 0006).
 - Exit: import rejects bad files in tests; every room kind draws from sprites.
 
 ### M4 Character engine
@@ -56,7 +56,7 @@ Read first: [ASSESSMENT.md](ASSESSMENT.md), [ADRs](../adr/README.md), [style gui
 - Variety target from the style guide; the art for it is the largest single piece of work (see risks).
 - Exit: state-machine tests; same seed gives the same look; 50 characters draw within budget.
 
-### M5 AI conversations (needs ADR 0003, 0004, 0005 decided)
+### M5 AI conversations (ADR 0003, 0004, 0005)
 - `AIProvider` interface; `LocalProvider` (mode A, scripted replies per personality) and `GeminiProvider`.
 - Settings panel: mode A/B/C, provider, model, max tokens, temperature, timeout, concurrency, limits,
   memory, ambient conversations; key entry (stored server-side, shown masked); "test connection".
@@ -86,16 +86,16 @@ Read first: [ASSESSMENT.md](ASSESSMENT.md), [ADRs](../adr/README.md), [style gui
 
 | Criterion | Risk | Why | Mitigation |
 |---|---|---|---|
-| 1. Visually consistent with the references | High | The final look depends on original pixel art (ADR 0006); code can lay out and animate, but a polished set of ~60 objects and layered characters is drawing work | Decide who draws (you, a commissioned artist, or me producing sprites pixel by pixel in code and reviewed by you); or buy the ThirdAngle pack for local use and accept the public demo keeps original art |
+| 1. Visually consistent with the reference | High | The owner's reference is a detailed painting; matching it needs about 60 polished objects and layered characters, all original (ADR 0006) | Claude draws the sprites as reproducible pixel files; the owner reviews each batch against the reference |
 | 7, 9. Character variety (20 hair, 12 outfits, 8 skins) | High | Same reason; layered sprites multiply well once the base frames exist | Draw the base body and one outfit first, then variations |
-| 12, 17. Gemini with protected keys | Medium | Needs ADRs 0003 to 0005 accepted | Decide before M5 |
+| 12, 17. Gemini with protected keys | Medium | Token and Origin checks on a writable local server must be right | Tests for every write path (ADR 0005) |
 | 19. 50 visible characters responsive | Low | Measured in M7 | Renderer interface allows a WebGL swap |
 | Agent teams shown correctly | Medium | Never tested with real hooks | Test once with a real team before M6 ends |
 
-## Decisions needed from the owner
+## Decisions from the owner (2026-12-06)
 
-1. ADR 0003: REST instead of the `@google/genai` SDK (or vendor the SDK, or install on first use).
-2. ADR 0004: AI off by default, and what agent data may be sent.
-3. ADR 0005: the token-protected local API for settings, keys and saves.
-4. Who produces the final pixel art, and whether to buy the ThirdAngle pack as a local skin.
-5. Whether the visual references are the four shared earlier, or other images still to be attached.
+1. Gemini through its REST API, no SDK (ADR 0003).
+2. AI is off by default (ADR 0004).
+3. Local only; the user enters their own API key (ADR 0005).
+4. Nothing is bought; Claude draws the art or uses open-source tools (ADR 0006).
+5. The look follows the owner's cutaway reference image (ADR 0009).

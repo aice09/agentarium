@@ -20,8 +20,9 @@ test("the default four-floor building has the rooms that were asked for", () => 
 });
 
 test("floor size and room list come from the config, not the template", () => {
-  const bl = generate({ floors: [{ id: "l1", name: "Tiny", level: 1, template: "office", width: 30, height: 16, rooms: [["Lobby", "business", "lobby"], ["Desks", "engineering", "workspace", 2], ["Kitchen", "amenities", "kitchen"]] }] });
-  assert.equal(bl.floors[0].width, 30);
+  const bl = generate({ floors: [{ id: "l1", name: "Tiny", level: 1, template: "office", width: 40, height: 10, rooms: [["Lobby", "business", "lobby"], ["Desks", "engineering", "workspace", 2], ["Kitchen", "amenities", "kitchen"]] }] });
+  assert.equal(bl.floors[0].width, 40);
+  assert.equal(bl.floors[0].height, 10);
   assert.deepEqual(bl.floors[0].regions.filter(r => r.dept).map(r => r.name), ["Lobby", "Desks", "Kitchen"]);
   assert.deepEqual(validate(bl), []);
 });
@@ -80,6 +81,14 @@ test("furniture never blocks a door and every free tile of a room stays reachabl
       assert.equal(seen.size, free.length, `${r.id}: ${free.length - seen.size} free tiles are walled in by furniture`);
     }
   }
+});
+
+test("all default floors share one width, and a floor with many rooms widens the building", () => {
+  const bl = build(1, 3), widths = new Set(bl.floors.map(f => f.width));
+  assert.equal(widths.size, 1);
+  for (const f of bl.floors) for (const r of f.regions) if (r.dept) assert.ok(r.w >= 3, `${r.id} is ${r.w} wide`);
+  const core = bl.floors.map(f => f.regions.find(r => r.kind === "core").x);
+  assert.equal(new Set(core).size, 1, "the stairs line up on every floor");
 });
 
 test("the same config always gives the same building", () => {

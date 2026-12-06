@@ -32,7 +32,8 @@ export const TEMPLATES = {
 export const ACCESS = { infra: /devops|\bsre\b|kube|infra|cloud|platform|network|storage|linux|maintenance|security/, security: /secur|audit|pentest|complian/, facilities: /maintenance|devops|\bsre\b|infra/ };
 export const mayEnter = (room, role) => !room.restricted || !!ACCESS[room.dept]?.test(String(role).toLowerCase());
 
-export const SIZES = { small: [40, 20], medium: [56, 24], large: [72, 28] };
+// floor size presets: the width grows past these when a floor has more rooms than fit; height is the depth from front to back
+export const SIZES = { small: [48, 10], medium: [64, 12], large: [80, 14] };
 
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
@@ -46,37 +47,37 @@ export function defaultFloors(basements = 1, above = 3) {
 }
 
 // Build the floors from a config: { id, name, floors: [{ id, name, level, template, size | width+height, rooms? }] }.
-// Every floor gets the same core (lift + stairs) at the left end and an emergency stair at the right end, so floors line up
-// vertically; a 2-tile corridor runs along the middle and every room opens onto it.
+// The building is seen from the front as a cutaway (docs/STYLE_GUIDE.md): on every floor one row of rooms stands along
+// the back wall and a 3-tile walkway with a railing runs along the front. The stairs and lift core sits in the middle and
+// the emergency stairs at the right end, in the same place on every floor so they line up. Every room opens onto the walkway.
 export function generate(config) {
+  const specsOf = f => (f.rooms ?? TEMPLATES[f.template]?.rooms ?? TEMPLATES.office.rooms).map(([name, dept, kind, weight = 1, restricted = false]) => ({ name, dept, kind, weight, restricted }));
+  const need = f => 12 + specsOf(f).reduce((s, r) => s + Math.max(4, Math.round(r.weight * 4)), 0); // core 8 + exit 4 + rooms
+  // floors without their own width share one, so the building is a straight block like a real one
+  const shared = Math.max(0, ...config.floors.filter(f => !f.width).map(f => Math.max(SIZES[f.size ?? "medium"][0], need(f))));
   const floors = [...config.floors].sort((a, b) => a.level - b.level).map(f => {
-    const [w, h] = f.width && f.height ? [f.width, f.height] : SIZES[f.size ?? "medium"];
-    const W = Math.max(24, Math.min(160, Math.round(w))), H = Math.max(14, Math.min(60, Math.round(h))), cy = Math.floor(H / 2) - 1;
+    const W = Math.max(24, Math.min(200, Math.round(f.width ? Math.max(f.width, need(f)) : shared)));
+    const H = Math.max(8, Math.min(30, Math.round(f.height ?? SIZES[f.size ?? "medium"][1]))), RH = H - 3, cx = Math.floor(W / 2) - 4;
     const regions = [
-      { id: `${f.id}:core`, name: "Lift and stairs", kind: "core", x: 0, y: 0, w: 6, h: H },
-      { id: `${f.id}:corridor`, name: "Corridor", kind: "corridor", x: 6, y: cy, w: W - 10, h: 2 },
-      { id: `${f.id}:exit`, name: "Emergency stairs", kind: "exit", x: W - 4, y: 0, w: 4, h: H },
+      { id: `${f.id}:corridor`, name: "Walkway", kind: "corridor", x: 0, y: RH, w: W, h: 3 },
+      { id: `${f.id}:core`, name: "Stairs and lift", kind: "core", x: cx, y: 0, w: 8, h: RH },
+      { id: `${f.id}:exit`, name: "Emergency stairs", kind: "exit", x: W - 4, y: 0, w: 4, h: RH },
     ];
-    const doors = [{ floor: f.id, x: 5, y: cy, side: "e" }, { floor: f.id, x: 5, y: cy + 1, side: "e" }, { floor: f.id, x: W - 5, y: cy, side: "e" }, { floor: f.id, x: W - 5, y: cy + 1, side: "e" }];
-    const specs = (f.rooms ?? TEMPLATES[f.template]?.rooms ?? TEMPLATES.office.rooms).map(([name, dept, kind, weight = 1, restricted = false]) => ({ name, dept, kind, weight, restricted }));
-    const half = Math.ceil(specs.length / 2);
-    [[specs.slice(0, half), 0, cy, -1], [specs.slice(half), cy + 2, H - cy - 2, 1]].forEach(([row, y, rh, dir]) => {
-      const total = row.reduce((s, r) => s + r.weight, 0), span = W - 10;
-      let x = 6;
+    const doors = [{ floor: f.id, x: cx + 1, y: RH - 1, side: "s" }, { floor: f.id, x: cx + 6, y: RH - 1, side: "s" }, { floor: f.id, x: W - 2, y: RH - 1, side: "s" }];
+    const specs = specsOf(f), half = Math.ceil(specs.length / 2);
+    [[specs.slice(0, half), 0, cx], [specs.slice(half), cx + 8, W - 4]].forEach(([row, from, to]) => {
+      const total = row.reduce((s, r) => s + r.weight, 0) || 1, span = to - from;
+      let x = from;
       row.forEach((r, i) => {
-        const rw = i === row.length - 1 ? 6 + span - x : Math.max(3, Math.round(span * r.weight / total));
+        const rw = i === row.length - 1 ? to - x : Math.max(3, Math.round(span * r.weight / total));
         const id = `${f.id}:${slug(r.name)}`;
-        regions.push({ id, name: r.name, dept: r.dept, kind: r.kind, restricted: r.restricted, x, y, w: rw, h: rh, capacity: capacity(r.kind, rw, rh) });
-        // the door: on the corridor side, in the middle of the room's width
-        doors.push({ floor: f.id, x: x + Math.floor(rw / 2), y: dir < 0 ? y + rh - 1 : y, side: dir < 0 ? "s" : "n", restricted: r.restricted });
+        regions.push({ id, name: r.name, dept: r.dept, kind: r.kind, restricted: r.restricted, x, y: 0, w: rw, h: RH, capacity: capacity(r.kind, rw, RH) });
+        doors.push({ floor: f.id, x: x + Math.floor(rw / 2), y: RH - 1, side: "s", restricted: r.restricted }); // in the front wall, onto the walkway
         x += rw;
       });
     });
-    if (f.level === 1 || (f.level > 0 && !config.floors.some(o => o.level > 0 && o.level < f.level))) {
-      // the street entrance: through the outer wall of the first room on the lower side (the lobby on a collaboration floor)
-      const lobby = regions.find(r => r.y === cy + 2 && r.x === 6);
-      if (lobby) doors.push({ floor: f.id, x: lobby.x + 1, y: H - 1, side: "s", outside: true });
-    }
+    // the street entrance: through the front of the walkway on the lowest floor above ground
+    if (f.level > 0 && !config.floors.some(o => o.level > 0 && o.level < f.level)) doors.push({ floor: f.id, x: 2, y: H - 1, side: "s", outside: true });
     return { id: f.id, name: f.name, level: f.level, template: f.template, width: W, height: H, regions, doors };
   });
   // vertical connectors: the lift stops everywhere, the stairs and the emergency stairs join each pair of floors in turn
@@ -87,7 +88,7 @@ export function generate(config) {
     links.push({ kind: "stairs", from: `${g.id}:core`, to: `${f.id}:core` }, { kind: "emergency", from: `${g.id}:exit`, to: `${f.id}:exit` });
   });
   if (floors.length > 1) links.push({ kind: "lift", stops: floors.map(f => `${f.id}:core`) });
-  return { id: config.id ?? slug(config.name ?? "building"), name: config.name ?? "Agentarium HQ", projection: "isometric", floors, links };
+  return { id: config.id ?? slug(config.name ?? "building"), name: config.name ?? "Agentarium HQ", projection: "front-cutaway", floors, links };
 }
 
 const capacity = (kind, w, h) => ({ workspace: Math.floor(w / 3) * Math.floor((h - 2) / 3), meeting: 2 * (w - 2), servers: 2, noc: Math.floor(w / 2) }[kind] ?? Math.max(2, Math.floor(w * h / 12)));

@@ -16,7 +16,10 @@ export function furnish(floor) {
   for (const r of floor.regions) {
     const { at, depth: D, len: N } = frame(r, floor), put = (kind, c, d, w = 1, h = 1) => {
       if (c < 0 || d < 1 || c + w > N || d + h > D) return;
-      items.push({ kind, room: r.id, ...at(c, d, w, h) });
+      const it = { kind, room: r.id, ...at(c, d, w, h) };
+      if (items.some(o => o.x < it.x + it.w && it.x < o.x + o.w && o.y < it.y + it.h && it.y < o.y + o.h)) return; // first come, first served
+      items.push(it);
+
     };
     const far = D - 1;
     switch (r.kind) {
@@ -41,8 +44,9 @@ export function furnish(floor) {
       case "garden": for (let c = 0; c < N; c += 2) for (let d = 2; d < D; d += 3) put("plant", c, d); put("bench", 1, 1, 2, 1); break;
       case "workshop": put("bench", 0, far, Math.min(3, N), 1); put("toolwall", N - 2, far, 2, 1); put("crate", 0, 2); break;
       case "storage": case "loading": for (let c = 0; c < N; c += 2) for (let d = 2; d < D; d += 2) put("crate", c, d); break;
-      case "core": items.push({ kind: "lift", room: r.id, x: r.x + 1, y: r.y + 1, w: 3, h: 3 }, { kind: "stairs", room: r.id, x: r.x + 1, y: r.y + r.h - 5, w: 3, h: 4 }); break;
-      case "exit": items.push({ kind: "stairs", room: r.id, x: r.x + 1, y: r.y + 1, w: 2, h: 4 }, { kind: "extinguisher", room: r.id, x: r.x + 2, y: r.y + r.h - 2, w: 1, h: 1 }); break;
+      // the stairs climb toward the back on the left of the core; the lift stands at the back on the right
+      case "core": items.push({ kind: "stairs", room: r.id, x: r.x, y: r.y + 1, w: 3, h: Math.max(1, r.h - 2) }, { kind: "lift", room: r.id, x: r.x + 5, y: r.y, w: 3, h: 2 }); break;
+      case "exit": items.push({ kind: "stairs", room: r.id, x: r.x + 1, y: r.y + 1, w: 2, h: Math.max(1, r.h - 3) }, { kind: "extinguisher", room: r.id, x: r.x + 3, y: r.y + r.h - 2, w: 1, h: 1 }); break;
     }
   }
   return items;
