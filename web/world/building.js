@@ -165,4 +165,34 @@ export function validate(building) {
   return errors;
 }
 
+// A building config from outside (the page, a saved file) made safe: known keys only, bounded sizes and strings.
+// Returns { config } or { errors }. generate() + validate() then check that the building itself is sound.
+export function cleanConfig(raw) {
+  const errors = [], text = (v, max = 60) => String(v ?? "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, max);
+  if (!raw || typeof raw !== "object") return { errors: ["the building must be an object"] };
+  const floors = Array.isArray(raw.floors) ? raw.floors : [];
+  if (!floors.length || floors.length > 20) errors.push("a building has 1 to 20 floors");
+  const config = { name: text(raw.name) || "Agentarium HQ", description: text(raw.description, 200), floors: [] };
+  const ids = new Set();
+  floors.slice(0, 20).forEach((f, i) => {
+    const level = Math.trunc(Number(f?.level));
+    if (!Number.isFinite(level) || level === 0 || Math.abs(level) > 20) { errors.push(`floor ${i + 1}: level must be -20..-1 or 1..20`); return; }
+    const id = level < 0 ? `b${-level}` : `l${level}`;
+    if (ids.has(id)) { errors.push(`two floors on level ${level}`); return; }
+    ids.add(id);
+    const out = { id, level, name: text(f.name) || TEMPLATES[f.template]?.name || `Floor ${level}`, template: Object.hasOwn(TEMPLATES, f.template) ? f.template : "office" };
+    if (Object.hasOwn(SIZES, f.size)) out.size = f.size;
+    for (const k of ["width", "height"]) if (f[k] != null) { const n = Math.trunc(Number(f[k])); if (Number.isFinite(n)) out[k] = n; }
+    if (Array.isArray(f.rooms)) {
+      if (f.rooms.length > 30) errors.push(`${id}: at most 30 rooms on a floor`);
+      out.rooms = f.rooms.slice(0, 30).map(r => [text(r[0]) || "Room", text(r[1], 30) || "general", KINDS.includes(r[2]) ? r[2] : "workspace", Math.max(1, Math.min(5, Math.trunc(Number(r[3])) || 1)), r[4] === true]);
+      if (!out.rooms.length) errors.push(`${id}: a floor needs at least one room`);
+    }
+    config.floors.push(out);
+  });
+  return errors.length ? { errors } : { config };
+}
+
+export const KINDS = ["workspace", "meeting", "servers", "noc", "lab", "studio", "kitchen", "cafe", "lounge", "reception", "lobby", "library", "garden", "workshop", "storage", "loading", "electrical"];
+
 export const floorLabel = f => (f.level < 0 ? `B${-f.level}` : `L${f.level}`);

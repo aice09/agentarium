@@ -1,6 +1,8 @@
-// Local-only viewer server: serves the page and streams the event log over SSE.
+// Local-only viewer server: serves the page, streams the event log over SSE, and keeps the building the user set up.
 import http from "node:http";
-import { readFileSync, statSync, openSync, readSync, closeSync } from "node:fs";
+import { readFileSync, statSync, openSync, readSync, closeSync, writeFileSync, renameSync, rmSync, mkdirSync } from "node:fs";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { cleanConfig, generate, validate } from "../web/world/building.js";
 import { extname, join, normalize, resolve, sep } from "node:path";
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json" };
@@ -41,9 +43,10 @@ export function start({ port = 4747, dir, webDir, idleMs = 30 * 60 * 1000, repla
   const server = http.createServer((req, res) => {
     // a page on another site must not be able to read this through DNS tricks
     if (!LOCAL.test(req.headers.host ?? "")) { res.writeHead(403).end("forbidden"); return; }
-    if (req.method !== "GET") { res.writeHead(405).end(); return; }
     let path;
     try { path = decodeURIComponent(new URL(req.url, "http://x").pathname); } catch { res.writeHead(400).end(); return; }
+    if (path.startsWith("/api/")) return api(req, res, path);
+    if (req.method !== "GET") { res.writeHead(405).end(); return; }
     if (path === "/health") { res.writeHead(200, { "content-type": TYPES[".json"] }).end('{"agentarium":true}'); return; }
     if (path === "/events") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive", "cross-origin-resource-policy": "same-origin" });
@@ -60,6 +63,43 @@ export function start({ port = 4747, dir, webDir, idleMs = 30 * 60 * 1000, repla
       res.writeHead(200, { "content-type": TYPES[extname(target)] ?? "application/octet-stream", "cache-control": "no-store", "x-content-type-options": "nosniff", "cross-origin-resource-policy": "same-origin" }).end(body);
     } catch { res.writeHead(404).end("not found"); }
   });
+
+  // ---- the settings API (ADR 0005). Writes only from this page: browsers always send Origin on a cross-site write,
+  // and a JSON body makes them ask first (a preflight this server never answers), so another site cannot write here.
+  const building = join(dir, "building.json");
+  // per-launch write token (ADR 0005); bin/agentarium prints it in the page address, the page keeps it in memory
+  const token = randomBytes(18).toString("base64url");
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  writeFileSync(join(dir, "token"), token, { mode: 0o600 });
+  const tokenOk = t => typeof t === "string" && t.length === token.length && timingSafeEqual(Buffer.from(t), Buffer.from(token));
+  const json = (res, status, body) => res.writeHead(status, { "content-type": TYPES[".json"], "cache-control": "no-store", "cross-origin-resource-policy": "same-origin" }).end(JSON.stringify(body));
+  function api(req, res, path) {
+    if (path !== "/api/building") return json(res, 404, { error: "not found" });
+    if (req.method === "GET") {
+      try { return json(res, 200, JSON.parse(readFileSync(building, "utf8"))); } catch { return json(res, 404, { error: "no saved building" }); }
+    }
+    const port = server.address().port, origin = req.headers.origin;
+    if (origin !== `http://127.0.0.1:${port}` && origin !== `http://localhost:${port}`) return json(res, 403, { error: "only this page may change settings" });
+    if (!tokenOk(req.headers["x-agentarium-token"])) return json(res, 403, { error: "open the address agentarium printed (it carries the key for saving)" });
+    if (req.method === "DELETE") { rmSync(building, { force: true }); return json(res, 200, { ok: true }); }
+    if (req.method !== "PUT") return json(res, 405, { error: "use GET, PUT or DELETE" });
+    if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) return json(res, 415, { error: "send JSON" });
+    let body = "", size = 0;
+    req.on("data", d => { size += d.length; if (size > 256 * 1024) { json(res, 413, { error: "too big" }); req.destroy(); } else body += d; });
+    req.on("end", () => {
+      if (res.headersSent) return;
+      let raw;
+      try { raw = JSON.parse(body); } catch { return json(res, 400, { error: "not JSON" }); }
+      const { config, errors } = cleanConfig(raw);
+      if (errors) return json(res, 422, { errors });
+      const problems = validate(generate(config));
+      if (problems.length) return json(res, 422, { errors: problems });
+      // written whole or not at all, readable by this user only
+      writeFileSync(building + ".tmp", JSON.stringify(config, null, 2), { mode: 0o600 });
+      renameSync(building + ".tmp", building);
+      json(res, 200, { ok: true, config });
+    });
+  }
 
   const tail = setInterval(poll, 500);
   const idle = setInterval(() => {

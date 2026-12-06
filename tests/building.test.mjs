@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generate, validate, defaultFloors, reachable, passable, regionAt, mayEnter, floorLabel, TEMPLATES } from "../web/world/building.js";
+import { generate, validate, defaultFloors, reachable, passable, regionAt, mayEnter, floorLabel, TEMPLATES, cleanConfig } from "../web/world/building.js";
 import { furnish } from "../web/world/furnish.js";
 
 const build = (b, a, extra = {}) => generate({ name: "Test HQ", floors: defaultFloors(b, a), ...extra });
@@ -93,4 +93,17 @@ test("all default floors share one width, and a floor with many rooms widens the
 
 test("the same config always gives the same building", () => {
   assert.deepEqual(JSON.stringify(build(1, 3)), JSON.stringify(build(1, 3)));
+});
+
+test("a config from outside is cleaned: unknown keys dropped, sizes bounded, levels checked", () => {
+  const { config } = cleanConfig({ name: "X".repeat(500), evil: 1, floors: [{ level: 2, template: "nope", rooms: [["<b>Lab</b>", "r&d", "rocket", 99, "yes"]] }, { level: -1, template: "infrastructure", width: "70" }] });
+  assert.equal(config.name.length, 60);
+  assert.equal(config.evil, undefined);
+  assert.deepEqual(config.floors[0], { id: "l2", level: 2, name: "Floor 2", template: "office", rooms: [["<b>Lab</b>", "r&d", "workspace", 5, false]] });
+  assert.equal(config.floors[1].width, 70);
+  assert.deepEqual(validate(generate(config)), []);
+  assert.ok(cleanConfig({ floors: [] }).errors);
+  assert.ok(cleanConfig({ floors: [{ level: 0 }] }).errors[0].includes("level"));
+  assert.ok(cleanConfig({ floors: Array.from({ length: 21 }, (_, i) => ({ level: i + 1 })) }).errors);
+  assert.ok(cleanConfig(null).errors);
 });
